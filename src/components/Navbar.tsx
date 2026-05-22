@@ -1,0 +1,158 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useState } from "react";
+import { useApp } from "./AppContext";
+import { Bell, Flame, LogOut, ShieldAlert, Check, Moon, Zap } from "lucide-react";
+import { synth } from "../utils";
+
+interface NavbarProps {
+  currentTab: string;
+  onTabChange: (tab: string) => void;
+}
+
+export default function Navbar({ currentTab, onTabChange }: NavbarProps) {
+  const { user, logout, notifications, dismissNotifications } = useApp();
+  const [showNotifications, setShowNotifications] = useState(false);
+
+  const unreadNotifications = notifications.filter((n) => !n.read);
+
+  const handleToggleNotifications = () => {
+    synth.playTick();
+    setShowNotifications(!showNotifications);
+    if (!showNotifications && unreadNotifications.length > 0) {
+      dismissNotifications();
+    }
+  };
+
+  const handleLogout = () => {
+    synth.playTick();
+    logout();
+  };
+
+  if (!user) return null;
+
+  return (
+    <nav className="sticky top-0 z-40 glass-panel border-b border-white/5 py-3 px-6 h-16 flex items-center justify-between">
+      {/* Brand logo node */}
+      <div className="flex items-center space-x-3 cursor-pointer" onClick={() => onTabChange("overview")}>
+        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-blue via-brand-purple to-brand-cyan p-[1px] flex items-center justify-center">
+          <div className="w-full h-full bg-brand-bg rounded-[7px] flex items-center justify-center">
+            <Zap className="w-4 h-4 text-brand-blue fill-brand-blue" />
+          </div>
+        </div>
+        <span className="font-display font-bold tracking-tight text-white hidden sm:inline-block">
+          FocusForge
+        </span>
+      </div>
+
+      {/* Center shortcuts - quick indicators */}
+      <div className="flex items-center space-x-6">
+        {/* Streak element with glowing fire icon */}
+        <div className="flex items-center space-x-2 bg-rose-500/10 border border-rose-500/15 rounded-lg px-2.5 py-1 text-rose-400 font-semibold text-xs select-none shadow-[0_0_15px_rgba(244,63,94,0.05)]">
+          <Flame className="w-4 h-4 fill-rose-500 animate-pulse text-rose-500" />
+          <span>{user.streak} DAY MULTIPLIER</span>
+        </div>
+
+        {/* User level indicators */}
+        <div className="hidden md:flex items-center space-x-2.5 bg-brand-cyan/5 border border-brand-cyan/20 rounded-lg px-3 py-1 font-mono text-[10px] text-brand-cyan select-none">
+          <span>LEVEL {user.level}</span>
+          <div className="w-12 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div
+              className="bg-brand-cyan h-full rounded-full"
+              style={{ width: `${Math.floor((user.xp % 1000) / 10)}%` }}
+            />
+          </div>
+          <span className="text-slate-500">{user.xp % 1000}/1000 XP</span>
+        </div>
+      </div>
+
+      {/* Right control utilities */}
+      <div className="flex items-center space-x-4">
+        {/* Notification Bell */}
+        <div className="relative">
+          <button
+            onClick={handleToggleNotifications}
+            id="panel_notification_bell"
+            className={`w-9 h-9 rounded-lg flex items-center justify-center border transition-all ${
+              showNotifications
+                ? "bg-brand-blue/10 border-brand-blue text-white"
+                : "bg-white/[0.02] border-white/5 text-slate-400 hover:text-white hover:bg-white/5"
+            }`}
+          >
+            <Bell className="w-4.5 h-4.5" />
+            {unreadNotifications.length > 0 && (
+              <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-brand-cyan ring-4 ring-brand-bg animate-pulse" />
+            )}
+          </button>
+
+          {/* Sizable notification panel overlay */}
+          {showNotifications && (
+            <div className="absolute right-0 mt-2.5 w-80 glass-panel-glow rounded-xl p-4 shadow-2xl z-50 animate-float-medium max-h-[350px] overflow-y-auto">
+              <div className="flex justify-between items-center pb-2.5 border-b border-white/5 mb-3">
+                <span className="text-xs font-semibold text-white uppercase tracking-wider">Alerts Log ({notifications.length})</span>
+                {unreadNotifications.length > 0 && (
+                  <span className="text-[10px] font-mono bg-brand-cyan/10 text-brand-cyan px-2 py-0.5 rounded-full">New Alerts</span>
+                )}
+              </div>
+
+              {notifications.length === 0 ? (
+                <div className="text-center py-6">
+                  <p className="text-xs text-slate-500">Your visual alert queue is clear.</p>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {notifications.map((item) => (
+                    <div
+                      key={item.id}
+                      className={`p-2.5 rounded-lg border text-xs leading-relaxed transition-all ${
+                        item.read
+                          ? "bg-white/[0.01] border-white/5 text-slate-400"
+                          : "bg-brand-blue/5 border-brand-blue/20 text-slate-200"
+                      }`}
+                    >
+                      <div className="flex justify-between items-start mb-1">
+                        <span className="text-[9px] font-mono text-slate-500">
+                          {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                        {!item.read && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-brand-cyan" />
+                        )}
+                      </div>
+                      <p>{item.content}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* User Badge Profile info */}
+        <div className="flex items-center space-x-3 border-l border-white/5 pl-4">
+          <img
+            src={user.avatar}
+            alt="User avatar"
+            className="w-9 h-9 rounded-full border border-brand-blue/30 object-cover"
+          />
+          <div className="hidden lg:block text-left">
+            <p className="text-xs font-semibold text-white leading-tight">{user.username}</p>
+            <p className="text-[9px] text-slate-500 font-mono uppercase">COGNITIVE LEVEL {user.level}</p>
+          </div>
+
+          {/* Quick logout node */}
+          <button
+            onClick={handleLogout}
+            id="panel_logout_btn"
+            className="w-8 h-8 rounded-lg flex items-center justify-center bg-white/[0.02] border border-white/5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 hover:border-rose-500/20 transition-all ml-1.5"
+            title="Disconnect Terminal"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    </nav>
+  );
+}

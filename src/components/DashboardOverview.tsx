@@ -1,0 +1,234 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React from "react";
+import { useApp } from "./AppContext";
+import { Flame, Clock, Target, Gauge, Sparkles, Trophy, Zap, AlertCircle } from "lucide-react";
+import { formatHours, synth } from "../utils";
+
+interface DashboardOverviewProps {
+  onNavigateToTab: (tab: string) => void;
+}
+
+export default function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
+  const { user, stats, liveSessions, feedItems, achievements, goals } = useApp();
+
+  const handleQuickTabSelect = (tab: string) => {
+    synth.playTick();
+    onNavigateToTab(tab);
+  };
+
+  const activeGoals = goals.filter((g) => g.status === "active");
+
+  return (
+    <div className="space-y-6">
+      
+      {/* Dynamic Scrolling Peer Ticker Indicator */}
+      {liveSessions.length > 0 && (
+        <div className="bg-brand-blue/5 border border-brand-blue/15 rounded-xl px-4 py-2 flex items-center justify-between text-xs overflow-hidden">
+          <div className="flex items-center space-x-2 shrink-0">
+            <span className="w-2.5 h-2.5 rounded-full bg-brand-cyan animate-ping shrink-0" />
+            <span className="font-mono text-slate-400">SYNCED CHANNELS active:</span>
+          </div>
+          <div className="flex items-center space-x-6 overflow-x-auto no-scrollbar scroll-smooth pl-4">
+            {liveSessions.map((session, index) => (
+              <div key={index} className="flex items-center space-x-1.5 whitespace-nowrap">
+                <img src={session.avatar} alt="avatar" className="w-5 h-5 rounded-full border border-brand-cyan/40" />
+                <span className="text-white font-semibold text-[11px]">{session.username}</span>
+                <span className="text-slate-400 text-[10px]">is studying</span>
+                <span className="text-brand-cyan font-semibold text-[10px] uppercase font-mono">{session.subject}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Hero Welcome Row */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center p-6 glass-panel-glow rounded-3xl relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-32 h-px bg-gradient-to-r from-transparent to-brand-blue/30" />
+        <div className="absolute bottom-0 left-0 h-32 w-px bg-gradient-to-b from-brand-blue/30 to-transparent" />
+        
+        <div>
+          <h1 className="font-display font-bold text-2xl text-white tracking-tight flex items-center space-x-2">
+            <span>Welcome back, <span className="text-[#4DA8FF]">{user?.username || "Forge Mate"}</span></span>
+            <Sparkles className="w-5 h-5 text-brand-lime animate-pulse" />
+          </h1>
+          <p className="text-[#94A3B8] text-xs mt-1.5 max-w-xl">
+            You're outperforming {stats.productivityScore}% of your friends today. Slices of cognitive intervals have been calibrated.
+          </p>
+        </div>
+
+        <div className="flex space-x-4 mt-4 md:mt-0 z-10 shrink-0">
+          <div className="px-4 py-2 bg-[#121A2B]/60 backdrop-blur-md rounded-lg border border-white/5 flex items-center space-x-2">
+            <span className="text-[#A3E635] font-bold font-mono text-xs">🔥 {user?.streak || 14} DAY STREAK</span>
+          </div>
+          <button
+            onClick={() => handleQuickTabSelect("timer")}
+            id="overview_ignite_btn"
+            className="px-6 py-2 bg-[#4DA8FF] text-white rounded-lg font-semibold hover:brightness-110 shadow-lg shadow-[#4DA8FF]/20 active:scale-95 transition-all text-xs flex items-center space-x-1.5"
+          >
+            <Zap className="w-3.5 h-3.5 fill-white text-white" />
+            <span>Start Session</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Primary Statistics Bento Grid */}
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+        
+        {/* Core hours Card */}
+        <div className="glass-panel p-5 rounded-xl hover:border-brand-blue/20 transition-colors flex flex-col justify-between h-32">
+          <div className="flex justify-between items-center">
+            <span className="text-[10px] font-mono text-slate-500 uppercase">Focus Hours</span>
+            <Clock className="w-4 h-4 text-brand-blue" />
+          </div>
+          <div>
+            <div className="text-2xl font-display font-bold text-white glow-text-blue">{stats.totalHours}h</div>
+            <p className="text-[9px] text-slate-400 mt-1 uppercase tracking-wider">Accumulated Hours</p>
+          </div>
+        </div>
+
+        {/* Streak Multiplying Card */}
+        <div className="glass-panel p-5 rounded-xl hover:border-rose-500/20 transition-colors flex flex-col justify-between h-32">
+          <div className="flex justify-between items-center">
+            <span className="text-[10px] font-mono text-slate-500 uppercase">Streak Burn</span>
+            <Flame className="w-4 h-4 text-rose-400" />
+          </div>
+          <div>
+            <div className="text-2xl font-display font-bold text-white text-rose-400">{stats.streak}d</div>
+            <p className="text-[9px] text-slate-400 mt-1 uppercase tracking-wider">Active Consecutives</p>
+          </div>
+        </div>
+
+        {/* Goals Meter Card */}
+        <div className="glass-panel p-5 rounded-xl hover:border-brand-purple/20 transition-colors flex flex-col justify-between h-32" onClick={() => handleQuickTabSelect("planner")}>
+          <div className="flex justify-between items-center">
+            <span className="text-[10px] font-mono text-slate-500 uppercase">Active Targets</span>
+            <Target className="w-4 h-4 text-brand-purple" />
+          </div>
+          <div>
+            <div className="text-2xl font-display font-bold text-white text-brand-purple">{activeGoals.length} Goals</div>
+            <p className="text-[9px] text-slate-400 mt-1 uppercase tracking-wider">Unfinished Sprints</p>
+          </div>
+        </div>
+
+        {/* Cognitive Index Score */}
+        <div className="glass-panel p-5 rounded-xl hover:border-brand-cyan/20 transition-colors flex flex-col justify-between h-32">
+          <div className="flex justify-between items-center">
+            <span className="text-[10px] font-mono text-slate-500 uppercase">Focus Score</span>
+            <Gauge className="w-4 h-4 text-brand-cyan" />
+          </div>
+          <div>
+            <div className="text-2xl font-display font-bold text-white text-brand-cyan">{stats.focusScore}%</div>
+            <p className="text-[9px] text-slate-400 mt-1 uppercase tracking-wider">Density Efficiency</p>
+          </div>
+        </div>
+
+        {/* Productivity Multiplier */}
+        <div className="glass-panel p-5 rounded-xl hover:border-brand-lime/20 col-span-2 md:col-span-1 transition-colors flex flex-col justify-between h-32">
+          <div className="flex justify-between items-center">
+            <span className="text-[10px] font-mono text-slate-500 uppercase">Success Rate</span>
+            <Sparkles className="w-4 h-4 text-brand-lime" />
+          </div>
+          <div>
+            <div className="text-2xl font-display font-bold text-white text-brand-lime">{stats.productivityScore}%</div>
+            <p className="text-[9px] text-slate-400 mt-1 uppercase tracking-wider">Goal Fulfillment</p>
+          </div>
+        </div>
+
+      </div>
+
+      {/* Main split grid: Activity feed & Friend standings */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        {/* Left Side: Real-time scrolling Activity Feed log */}
+        <div className="lg:col-span-7 glass-panel rounded-2xl p-6 flex flex-col h-[400px]">
+          <div className="flex justify-between items-center pb-4 border-b border-white/5 mb-4 mb-auto">
+            <h3 className="font-display font-bold text-sm tracking-wide text-white uppercase flex items-center space-x-2">
+              <span className="w-2 h-2 rounded-full bg-brand-blue animate-pulse" />
+              <span>Grid Collaborative Feed</span>
+            </h3>
+            <span className="text-[9px] font-mono text-slate-500 uppercase">Live Updates of Room</span>
+          </div>
+
+          <div className="flex-1 overflow-y-auto space-y-4 pr-1 mt-2">
+            {feedItems.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-16 text-center">
+                <AlertCircle className="w-7 h-7 text-slate-600 mb-2" />
+                <p className="text-xs text-slate-400 uppercase font-mono">No telemetry in this cycle.</p>
+              </div>
+            ) : (
+              feedItems.map((item, idx) => (
+                <div key={item.id} className="flex items-start space-x-3.5 text-xs">
+                  <img src={item.avatar} alt="logo avatar" className="w-7 h-7 rounded-full border border-white/5 shrink-0 object-cover" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-slate-300 leading-normal">
+                      <span className="font-semibold text-white whitespace-nowrap">{item.username}</span>{" "}
+                      <span className="text-slate-400" dangerouslySetInnerHTML={{ __html: item.detail }} />
+                    </p>
+                    <span className="text-[9px] font-mono text-slate-500 mt-1 block">
+                      {new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
+        {/* Right Side: Badges & active challenges view */}
+        <div className="lg:col-span-5 glass-panel rounded-2xl p-6 flex flex-col h-[400px]">
+          <div className="flex justify-between items-center pb-4 border-b border-white/5 mb-4">
+            <h3 className="font-display font-bold text-sm tracking-wide text-white uppercase flex items-center space-x-2">
+              <Trophy className="w-4 h-4 text-brand-lime" />
+              <span>Acreage of Badges</span>
+            </h3>
+            <span className="text-[9px] font-mono text-slate-500">{achievements.length} Unlocked</span>
+          </div>
+
+          {/* Scrolling achievement items list */}
+          <div className="flex-1 overflow-y-auto space-y-3.5 pr-1">
+            
+            {achievements.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-12 text-center h-full">
+                <Trophy className="w-8 h-8 text-slate-700 mb-2" />
+                <p className="text-xs text-slate-400 uppercase font-mono">Collect badges in Focus Sprint Mode.</p>
+              </div>
+            ) : (
+              achievements.map((item) => (
+                <div key={item.id} className="flex items-center space-x-3.5 p-3 rounded-xl bg-white/[0.01] border border-white/5">
+                  <div className="w-10 h-10 rounded-xl bg-brand-purple/10 flex items-center justify-center shrink-0 border border-brand-purple/15">
+                    <Trophy className="w-5 h-5 text-brand-purple" />
+                  </div>
+                  <div className="flex-1 min-w-0 text-left">
+                    <div className="flex justify-between items-center">
+                      <h4 className="text-xs font-semibold text-white truncate">{item.title}</h4>
+                      <span className="text-[8px] font-mono bg-brand-purple/10 text-brand-purple px-1.5 py-0.5 rounded">EARNED</span>
+                    </div>
+                    <p className="text-[10px] text-slate-400 mt-0.5 leading-tight">{item.description}</p>
+                  </div>
+                </div>
+              ))
+            )}
+
+            {/* Simulated locked achievement showing what to challenge next */}
+            {achievements.length < 3 && (
+              <div className="flex items-center space-x-3.5 p-3 rounded-xl bg-white/[0.005] border border-dashed border-white/5 opacity-50 select-none">
+                <div className="w-10 h-10 rounded-xl bg-slate-900 border border-white/5 flex items-center justify-center shrink-0">
+                  <Zap className="w-5 h-5 text-slate-600" />
+                </div>
+                <div className="flex-1 text-left">
+                  <h4 className="text-xs font-semibold text-slate-500">Marathoner Focus</h4>
+                  <p className="text-[10px] text-slate-600 mt-0.5 leading-tight">Log a single continuous focus session exceeding 1 hour.</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+      </div>
+    </div>
+  );
+}
