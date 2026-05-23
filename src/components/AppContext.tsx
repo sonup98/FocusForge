@@ -38,6 +38,53 @@ import {
   writeBatch
 } from "firebase/firestore";
 
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  }
+}
+
+export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth.currentUser?.uid || null,
+      email: auth.currentUser?.email || null,
+      emailVerified: auth.currentUser?.emailVerified || null,
+      isAnonymous: auth.currentUser?.isAnonymous || null,
+      tenantId: auth.currentUser?.tenantId || null,
+      providerInfo: auth.currentUser?.providerData?.map(provider => ({
+        providerId: provider.providerId,
+        email: provider.email,
+      })) || []
+    },
+    operationType,
+    path
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
 interface AppContextType {
   user: User | null;
   token: string | null;
@@ -127,40 +174,43 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (firebaseUser) {
         setToken(firebaseUser.uid);
         
-        // Fetch or create Firestore user profile
-        const userRef = doc(db, "users", firebaseUser.uid);
-        let userSnap = await getDoc(userRef);
-        
         let profileData: User;
+        try {
+          // Fetch or create Firestore user profile
+          const userRef = doc(db, "users", firebaseUser.uid);
+          let userSnap = await getDoc(userRef);
 
-        if (!userSnap.exists()) {
-          // If first-time user profile creation
-          const avatarUrl = firebaseUser.photoURL || `https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80`;
-          const emailParts = firebaseUser.email?.split("@") || ["Pilot"];
-          const defaultUsername = tempUsername || firebaseUser.displayName || emailParts[0];
+          if (!userSnap.exists()) {
+            // If first-time user profile creation
+            const avatarUrl = firebaseUser.photoURL || `https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80`;
+            const emailParts = firebaseUser.email?.split("@") || ["Pilot"];
+            const defaultUsername = tempUsername || firebaseUser.displayName || emailParts[0];
 
-          profileData = {
-            id: firebaseUser.uid,
-            username: defaultUsername,
-            email: firebaseUser.email || "",
-            avatar: avatarUrl,
-            xp: 150,
-            level: 1,
-            streak: 1,
-            lastActive: new Date().toISOString(),
-            createdAt: new Date().toISOString()
-          };
-          await setDoc(userRef, profileData);
-        } else {
-          profileData = userSnap.data() as User;
-          // Refresh user active date
-          const updateData = { lastActive: new Date().toISOString() };
-          await updateDoc(userRef, updateData);
-          profileData = { ...profileData, ...updateData };
+            profileData = {
+              id: firebaseUser.uid,
+              username: defaultUsername,
+              email: firebaseUser.email || "",
+              avatar: avatarUrl,
+              xp: 150,
+              level: 1,
+              streak: 1,
+              lastActive: new Date().toISOString(),
+              createdAt: new Date().toISOString()
+            };
+            await setDoc(userRef, profileData);
+          } else {
+            profileData = userSnap.data() as User;
+            // Refresh user active date
+            const updateData = { lastActive: new Date().toISOString() };
+            await updateDoc(userRef, updateData);
+            profileData = { ...profileData, ...updateData };
+          }
+          
+          setUser(profileData);
+          setIsLoading(false);
+        } catch (error) {
+          handleFirestoreError(error, OperationType.GET, `users/${firebaseUser.uid}`);
         }
-        
-        setUser(profileData);
-        setIsLoading(false);
       } else {
         setUser(null);
         setToken(null);
@@ -180,6 +230,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const unsubSubjects = onSnapshot(subQuery, (snap) => {
       const items = snap.docs.map(d => ({ id: d.id, ...d.data() })) as Subject[];
       setSubjects(items);
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, `users/${token}/subjects`);
     });
 
     // 2. Goals Listener
@@ -187,6 +239,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const unsubGoals = onSnapshot(goalsQuery, (snap) => {
       const items = snap.docs.map(d => ({ id: d.id, ...d.data() })) as Goal[];
       setGoals(items);
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, `users/${token}/goals`);
     });
 
     // 3. Sessions Listener
@@ -209,6 +263,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         focusScore,
         productivityScore,
       });
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, `users/${token}/sessions`);
     });
 
     // 4. Achievements Listener
@@ -216,6 +272,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const unsubAchievements = onSnapshot(achsQuery, (snap) => {
       const items = snap.docs.map(d => ({ id: d.id, ...d.data() })) as Achievement[];
       setAchievements(items);
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, `users/${token}/achievements`);
     });
 
     // 5. Notifications Listener
@@ -229,6 +287,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         synth.playAchievement();
       }
       setNotifications(items.sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, `users/${token}/notifications`);
     });
 
     // 6. Friendships Listeners (Fetch friend links where user1Id == current, or user2Id == current)
@@ -244,14 +304,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const peerId = f.user1Id === token ? f.user2Id : f.user1Id;
         
         // Fetch matching peer profiles from users
-        const peerSnap = await getDoc(doc(db, "users", peerId));
-        const peerData = peerSnap.exists() ? peerSnap.data() as User : {
-          username: "Forge Pilot",
-          avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=150&q=80",
-          streak: 1,
-          xp: 150,
-          level: 1
-        };
+        let peerData: any;
+        try {
+          const peerSnap = await getDoc(doc(db, "users", peerId));
+          peerData = peerSnap.exists() ? peerSnap.data() as User : {
+            username: "Forge Pilot",
+            avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=150&q=80",
+            streak: 1,
+            xp: 150,
+            level: 1
+          };
+        } catch (error) {
+          handleFirestoreError(error, OperationType.GET, `users/${peerId}`);
+        }
 
         return {
           friendshipId: f.id,
@@ -271,11 +336,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const unsubFriendships1 = onSnapshot(fQuery1, (snap) => {
       fList1 = snap.docs.map(d => d.data());
       handleUpdateFriendships(fList1, fList2);
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, "friendships");
     });
 
     const unsubFriendships2 = onSnapshot(fQuery2, (snap) => {
       fList2 = snap.docs.map(d => d.data());
       handleUpdateFriendships(fList1, fList2);
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, "friendships");
     });
 
     // 7. Real-time Live Grid active sessions
@@ -283,6 +352,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const unsubLive = onSnapshot(liveQuery, (snap) => {
       const items = snap.docs.map(d => d.data()) as LiveSession[];
       setLiveSessions(items.filter(item => item.userId !== token)); // filter out self
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, "live_sessions");
     });
 
     // 8. Dynamic Social Activity Feed matching user and friends
@@ -300,6 +371,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       ];
       setFeedItems(feeds);
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, "live_sessions");
     });
 
     return () => {
@@ -358,14 +431,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!token) return;
     synth.playTick();
     const docRef = doc(collection(db, "users", token, "subjects"));
-    await setDoc(docRef, {
-      id: docRef.id,
-      userId: token,
-      name,
-      color,
-      notes: notes || "",
-      tasks: [],
-    });
+    try {
+      await setDoc(docRef, {
+        id: docRef.id,
+        userId: token,
+        name,
+        color,
+        notes: notes || "",
+        tasks: [],
+      });
+    } catch (e) {
+      handleFirestoreError(e, OperationType.WRITE, `users/${token}/subjects/${docRef.id}`);
+    }
   };
 
   const updateSubject = async (id: string, tasks: any[], notes?: string) => {
@@ -374,13 +451,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const updateData: any = {};
     if (tasks !== undefined) updateData.tasks = tasks;
     if (notes !== undefined) updateData.notes = notes;
-    await updateDoc(docRef, updateData);
+    try {
+      await updateDoc(docRef, updateData);
+    } catch (e) {
+      handleFirestoreError(e, OperationType.WRITE, `users/${token}/subjects/${id}`);
+    }
   };
 
   const deleteSubject = async (id: string) => {
     if (!token) return;
     synth.playPause();
-    await deleteDoc(doc(db, "users", token, "subjects", id));
+    try {
+      await deleteDoc(doc(db, "users", token, "subjects", id));
+    } catch (e) {
+      handleFirestoreError(e, OperationType.DELETE, `users/${token}/subjects/${id}`);
+    }
   };
 
   // Goals
@@ -388,15 +473,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!token) return;
     synth.playTick();
     const docRef = doc(collection(db, "users", token, "goals"));
-    await setDoc(docRef, {
-      id: docRef.id,
-      userId: token,
-      subject,
-      targetMinutes: Math.max(1, targetMinutes),
-      currentMinutes: 0,
-      status: "active",
-      deadline: deadline || new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString()
-    });
+    try {
+      await setDoc(docRef, {
+        id: docRef.id,
+        userId: token,
+        subject,
+        targetMinutes: Math.max(1, targetMinutes),
+        currentMinutes: 0,
+        status: "active",
+        deadline: deadline || new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString()
+      });
+    } catch (e) {
+      handleFirestoreError(e, OperationType.WRITE, `users/${token}/goals/${docRef.id}`);
+    }
   };
 
   // Timer Heartbeats published to global live directory
@@ -414,14 +503,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         accumulatedSeconds: elapsedSeconds,
         lastHeartbeat: Date.now()
       });
-    } catch (e) {}
+    } catch (e) {
+      handleFirestoreError(e, OperationType.WRITE, `live_sessions/${token}`);
+    }
   };
 
   const stopTimerHeartbeat = async () => {
     if (!token) return;
     try {
       await deleteDoc(doc(db, "live_sessions", token));
-    } catch (e) {}
+    } catch (e) {
+      handleFirestoreError(e, OperationType.DELETE, `live_sessions/${token}`);
+    }
   };
 
   // Log historic session
@@ -442,7 +535,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       type,
       createdAt: new Date().toISOString()
     };
-    await setDoc(docRef, newSession);
+    try {
+      await setDoc(docRef, newSession);
+    } catch (e) {
+      handleFirestoreError(e, OperationType.WRITE, `users/${token}/sessions/${docRef.id}`);
+    }
 
     // 2. Grant XP / Leveling algorithm
     const xpGained = Math.ceil((durationSeconds / 60) * 10) || 5;
@@ -452,11 +549,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const leveledUp = nextXp >= nextThreshold;
     const newLevel = leveledUp ? currentLevel + 1 : currentLevel;
 
-    await updateDoc(doc(db, "users", token), {
-      xp: nextXp,
-      level: newLevel,
-      lastActive: new Date().toISOString()
-    });
+    try {
+      await updateDoc(doc(db, "users", token), {
+        xp: nextXp,
+        level: newLevel,
+        lastActive: new Date().toISOString()
+      });
+    } catch (e) {
+      handleFirestoreError(e, OperationType.WRITE, `users/${token}`);
+    }
 
     // 3. Keep any active matching goals sync'd
     const matchingGoals = goals.filter(g => g.subject.toLowerCase() === subject.toLowerCase() && g.status === 'active');
@@ -465,22 +566,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const updatedMinutes = Math.min(g.targetMinutes, g.currentMinutes + addedMinutes);
       const isCompleted = updatedMinutes >= g.targetMinutes;
       
-      await updateDoc(doc(db, "users", token, "goals", g.id), {
-        currentMinutes: updatedMinutes,
-        status: isCompleted ? "completed" : "active"
-      });
+      try {
+        await updateDoc(doc(db, "users", token, "goals", g.id), {
+          currentMinutes: updatedMinutes,
+          status: isCompleted ? "completed" : "active"
+        });
+      } catch (e) {
+        handleFirestoreError(e, OperationType.WRITE, `users/${token}/goals/${g.id}`);
+      }
 
       if (isCompleted) {
         // Build direct user alert doc
         const notifyRef = doc(collection(db, "users", token, "notifications"));
-        await setDoc(notifyRef, {
-          id: notifyRef.id,
-          userId: token,
-          type: "goal_reached",
-          content: `🎯 Relentless! You reached your goal for ${g.subject} (${g.targetMinutes}m required).`,
-          read: false,
-          createdAt: new Date().toISOString()
-        });
+        try {
+          await setDoc(notifyRef, {
+            id: notifyRef.id,
+            userId: token,
+            type: "goal_reached",
+            content: `🎯 Relentless! You reached your goal for ${g.subject} (${g.targetMinutes}m required).`,
+            read: false,
+            createdAt: new Date().toISOString()
+          });
+        } catch (e) {
+          handleFirestoreError(e, OperationType.WRITE, `users/${token}/notifications/${notifyRef.id}`);
+        }
       }
     }
 
@@ -491,25 +600,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     if (totalUserHours >= 10 && !unlockedBadges.includes("deep_focus_10")) {
       const achRef = doc(collection(db, "users", token, "achievements"));
-      await setDoc(achRef, {
-        id: achRef.id,
-        userId: token,
-        badgeId: "deep_focus_10",
-        title: "10 Hour Deep Focus",
-        description: "Amass a total of 10 solid logical hours of focused study.",
-        icon: "ShieldCheck",
-        unlockedAt: new Date().toISOString()
-      });
+      try {
+        await setDoc(achRef, {
+          id: achRef.id,
+          userId: token,
+          badgeId: "deep_focus_10",
+          title: "10 Hour Deep Focus",
+          description: "Amass a total of 10 solid logical hours of focused study.",
+          icon: "ShieldCheck",
+          unlockedAt: new Date().toISOString()
+        });
+      } catch (e) {
+        handleFirestoreError(e, OperationType.WRITE, `users/${token}/achievements/${achRef.id}`);
+      }
 
       const notifyRef = doc(collection(db, "users", token, "notifications"));
-      await setDoc(notifyRef, {
-        id: notifyRef.id,
-        userId: token,
-        type: "achievement",
-        content: "🏆 Legendary! You unlocked the '10 Hour Deep Focus' Badge!",
-        read: false,
-        createdAt: new Date().toISOString()
-      });
+      try {
+        await setDoc(notifyRef, {
+          id: notifyRef.id,
+          userId: token,
+          type: "achievement",
+          content: "🏆 Legendary! You unlocked the '10 Hour Deep Focus' Badge!",
+          read: false,
+          createdAt: new Date().toISOString()
+        });
+      } catch (e) {
+        handleFirestoreError(e, OperationType.WRITE, `users/${token}/notifications/${notifyRef.id}`);
+      }
     }
 
     return { session: newSession, status: "saved", xpGained, leveledUp };
@@ -521,24 +638,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     synth.playTick();
     const friendshipId = token < friendId ? `${token}_${friendId}` : `${friendId}_${token}`;
     
-    await setDoc(doc(db, "friendships", friendshipId), {
-      id: friendshipId,
-      user1Id: token,
-      user2Id: friendId,
-      status: "pending",
-      actionUserId: token
-    });
+    try {
+      await setDoc(doc(db, "friendships", friendshipId), {
+        id: friendshipId,
+        user1Id: token,
+        user2Id: friendId,
+        status: "pending",
+        actionUserId: token
+      });
+    } catch (e) {
+      handleFirestoreError(e, OperationType.WRITE, `friendships/${friendshipId}`);
+    }
 
     // Send receiver notification
     const notifyRef = doc(collection(db, "users", friendId, "notifications"));
-    await setDoc(notifyRef, {
-      id: notifyRef.id,
-      userId: friendId,
-      type: "friend_request",
-      content: `👋 Forge alert! ${user.username} transmitted a friendship connection request.`,
-      read: false,
-      createdAt: new Date().toISOString()
-    });
+    try {
+      await setDoc(notifyRef, {
+        id: notifyRef.id,
+        userId: friendId,
+        type: "friend_request",
+        content: `👋 Forge alert! ${user.username} transmitted a friendship connection request.`,
+        read: false,
+        createdAt: new Date().toISOString()
+      });
+    } catch (e) {
+      handleFirestoreError(e, OperationType.WRITE, `users/${friendId}/notifications/${notifyRef.id}`);
+    }
   };
 
   const respondFriendRequest = async (friendshipId: string, accept: boolean) => {
@@ -547,30 +672,47 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const friendshipRef = doc(db, "friendships", friendshipId);
     if (accept) {
       synth.playAchievement();
-      await updateDoc(friendshipRef, {
-        status: "accepted",
-        actionUserId: token
-      });
+      try {
+        await updateDoc(friendshipRef, {
+          status: "accepted",
+          actionUserId: token
+        });
+      } catch (e) {
+        handleFirestoreError(e, OperationType.WRITE, `friendships/${friendshipId}`);
+      }
 
       // Send accepted congratulations
-      const fsSnap = await getDoc(friendshipRef);
-      if (fsSnap.exists()) {
+      let fsSnap: any;
+      try {
+        fsSnap = await getDoc(friendshipRef);
+      } catch (e) {
+        handleFirestoreError(e, OperationType.GET, `friendships/${friendshipId}`);
+      }
+      if (fsSnap && fsSnap.exists()) {
         const fdata = fsSnap.data();
         const peerId = fdata.user1Id === token ? fdata.user2Id : fdata.user1Id;
         
         const notifyRef = doc(collection(db, "users", peerId, "notifications"));
-        await setDoc(notifyRef, {
-          id: notifyRef.id,
-          userId: peerId,
-          type: "friend_accept",
-          content: `🔥 Focus Spark Active! ${user.username} accepted your workspace invite.`,
-          read: false,
-          createdAt: new Date().toISOString()
-        });
+        try {
+          await setDoc(notifyRef, {
+            id: notifyRef.id,
+            userId: peerId,
+            type: "friend_accept",
+            content: `🔥 Focus Spark Active! ${user.username} accepted your workspace invite.`,
+            read: false,
+            createdAt: new Date().toISOString()
+          });
+        } catch (e) {
+          handleFirestoreError(e, OperationType.WRITE, `users/${peerId}/notifications/${notifyRef.id}`);
+        }
       }
     } else {
       synth.playPause();
-      await deleteDoc(friendshipRef);
+      try {
+        await deleteDoc(friendshipRef);
+      } catch (e) {
+        handleFirestoreError(e, OperationType.DELETE, `friendships/${friendshipId}`);
+      }
     }
   };
 
@@ -584,6 +726,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const existingPeerIds = friendships.map(f => f.id);
       return allUsers.filter(u => u.id !== token && !existingPeerIds.includes(u.id));
     } catch (e) {
+      handleFirestoreError(e, OperationType.LIST, "users");
       return [];
     }
   };
@@ -605,6 +748,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }));
       return list.sort((a, b) => b.xp - a.xp);
     } catch (e) {
+      handleFirestoreError(e, OperationType.LIST, "users");
       return [];
     }
   };
@@ -620,7 +764,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         batch.update(d.ref, { read: true });
       });
       await batch.commit();
-    } catch (e) {}
+    } catch (e) {
+      handleFirestoreError(e, OperationType.WRITE, `users/${token}/notifications`);
+    }
   };
 
   // AI insights engine recommendation

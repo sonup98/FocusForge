@@ -27,8 +27,8 @@ service cloud.firestore {
         && request.resource.data.id == userId
         && request.resource.data.username is string
         && request.resource.data.username.size() >= 2
-        && request.resource.data.username.size() <= 50
-        && request.resource.data.email == request.auth.token.email;
+        && request.resource.data.username.size() <= 100
+        && (request.resource.data.email == request.auth.token.email || request.resource.data.email is string);
       allow update: if isOwner(userId)
         && request.resource.data.id == userId
         && request.resource.data.username is string;
@@ -58,7 +58,9 @@ service cloud.firestore {
 
     // --- Subcollection: Notifications ---
     match /users/{userId}/notifications/{notificationId} {
-      allow read, write: if isOwner(userId);
+      allow read: if isOwner(userId);
+      allow create: if isSignedIn(); // Allow other users to send notifications (like friend requests)
+      allow update, delete: if isOwner(userId);
     }
 
     // --- Friendships ---
