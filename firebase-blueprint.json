@@ -1,0 +1,161 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Information about a registered student user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "username": { "type": "string" },
+        "email": { "type": "string" },
+        "avatar": { "type": "string" },
+        "xp": { "type": "integer" },
+        "level": { "type": "integer" },
+        "streak": { "type": "integer" },
+        "lastActive": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "username", "email", "avatar", "xp", "level", "streak", "lastActive", "createdAt"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "A customized study subject containing notes and nested tasks.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "color": { "type": "string" },
+        "notes": { "type": "string" },
+        "tasks": {
+          "type": "array",
+          "description": "List of tasks aligned with this subject."
+        }
+      },
+      "required": ["id", "userId", "name", "color", "notes"]
+    },
+    "Goal": {
+      "title": "Goal",
+      "description": "A targeted minutes objective for a study topic.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "subject": { "type": "string" },
+        "targetMinutes": { "type": "integer" },
+        "currentMinutes": { "type": "integer" },
+        "status": { "type": "string", "enum": ["active", "completed"] },
+        "deadline": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "subject", "targetMinutes", "currentMinutes", "status", "deadline"]
+    },
+    "Session": {
+      "title": "Session Log",
+      "description": "A single logged stopwatch or pomodoro study segment.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "subject": { "type": "string" },
+        "topic": { "type": "string" },
+        "duration": { "type": "integer" },
+        "type": { "type": "string", "enum": ["pomodoro", "stopwatch"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "subject", "topic", "duration", "type", "createdAt"]
+    },
+    "Friendship": {
+      "title": "Friend Link",
+      "description": "Bidirectional active or pending social connection.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "user1Id": { "type": "string" },
+        "user2Id": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "accepted"] },
+        "actionUserId": { "type": "string" }
+      },
+      "required": ["id", "user1Id", "user2Id", "status", "actionUserId"]
+    },
+    "Achievement": {
+      "title": "Achievement",
+      "description": "Unlocks and badges awarded for outstanding focus performance.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "badgeId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "icon": { "type": "string" },
+        "unlockedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "badgeId", "title", "description", "icon", "unlockedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Standard alert notify record for in-app messaging feed.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["friend_req", "friend_accept", "goal_reached", "achievement"] },
+        "content": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "type", "content", "read", "createdAt"]
+    },
+    "LiveSession": {
+      "title": "Live Focus Session",
+      "description": "Active real-time study timer and status published to the grid.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "avatar": { "type": "string" },
+        "subject": { "type": "string" },
+        "topic": { "type": "string" },
+        "startTime": { "type": "string", "format": "date-time" },
+        "isPaused": { "type": "boolean" },
+        "accumulatedSeconds": { "type": "integer" },
+        "lastHeartbeat": { "type": "integer" }
+      },
+      "required": ["userId", "username", "avatar", "subject", "topic", "startTime", "isPaused", "accumulatedSeconds", "lastHeartbeat"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "User account and profile data."
+    },
+    "users/{userId}/subjects/{subjectId}": {
+      "schema": "Subject",
+      "description": "Individual customized study subjects."
+    },
+    "users/{userId}/goals/{goalId}": {
+      "schema": "Goal",
+      "description": "Specific study metric objectives."
+    },
+    "users/{userId}/sessions/{sessionId}": {
+      "schema": "Session",
+      "description": "Logged historic focus periods."
+    },
+    "friendships/{friendshipId}": {
+      "schema": "Friendship",
+      "description": "Social connectivity mappings."
+    },
+    "users/{userId}/achievements/{achievementId}": {
+      "schema": "Achievement",
+      "description": "User focus achievements and awards."
+    },
+    "users/{userId}/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "In-app notifications feed."
+    },
+    "live_sessions/{userId}": {
+      "schema": "LiveSession",
+      "description": "Extremely fast real-time focus heartbeat sync."
+    }
+  }
+}
