@@ -675,10 +675,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     // 3. Update Duo accountability streaks on active friendships
     try {
-      const friendshipsSnap = await getDocs(collection(db, "friendships"));
-      const activeFriendships = friendshipsSnap.docs
-        .map(d => d.data())
-        .filter(f => f.status === "accepted" && (f.user1Id === token || f.user2Id === token));
+      const q1 = query(collection(db, "friendships"), where("user1Id", "==", token), where("status", "==", "accepted"));
+      const q2 = query(collection(db, "friendships"), where("user2Id", "==", token), where("status", "==", "accepted"));
+      const [snap1, snap2] = await Promise.all([
+        getDocs(q1),
+        getDocs(q2)
+      ]);
+      const activeFriendships = [
+        ...snap1.docs.map(d => ({ id: d.id, ...d.data() } as any)),
+        ...snap2.docs.map(d => ({ id: d.id, ...d.data() } as any))
+      ];
 
       for (const fs of activeFriendships) {
         const isUser1 = fs.user1Id === token;
@@ -726,10 +732,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     // 4. Update Focus Battles
     try {
       const addedMinutes = Math.ceil(durationSeconds / 60);
-      const challengesSnap = await getDocs(collection(db, "challenges"));
-      const activeChallenges = challengesSnap.docs
-        .map(d => d.data() as Challenge)
-        .filter(c => c.status === "active" && (c.creatorId === token || c.friendId === token));
+      const qCreator = query(collection(db, "challenges"), where("creatorId", "==", token), where("status", "==", "active"));
+      const qFriend = query(collection(db, "challenges"), where("friendId", "==", token), where("status", "==", "active"));
+      
+      const [snap1, snap2] = await Promise.all([
+        getDocs(qCreator),
+        getDocs(qFriend)
+      ]);
+
+      const activeChallenges = [
+        ...snap1.docs.map(d => ({ id: d.id, ...d.data() } as Challenge)),
+        ...snap2.docs.map(d => ({ id: d.id, ...d.data() } as Challenge))
+      ];
 
       for (const c of activeChallenges) {
         const isCreator = c.creatorId === token;

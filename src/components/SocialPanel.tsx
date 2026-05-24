@@ -22,7 +22,8 @@ export default function SocialPanel() {
     sendComment,
     createChallenge,
     acceptChallenge,
-    rejectChallenge
+    rejectChallenge,
+    token
   } = useApp();
 
   const [leaderboard, setLeaderboard] = useState<any[]>([]);
@@ -269,7 +270,7 @@ export default function SocialPanel() {
                   {friendships
                     .filter(f => f.status === "accepted")
                     .map((item) => (
-                      <option key={item.id} value={item.friendId}>
+                      <option key={item.id} value={item.id}>
                         {item.username} (Level {item.level})
                       </option>
                     ))}
@@ -291,7 +292,7 @@ export default function SocialPanel() {
 
             <button
               onClick={() => {
-                const targetFriend = friendships.find(f => f.friendId === battleFriendId);
+                const targetFriend = friendships.find(f => f.id === battleFriendId);
                 if (!battleFriendId || !targetFriend) {
                   alert("Select an accepted study partner first!");
                   return;
@@ -315,7 +316,7 @@ export default function SocialPanel() {
               </div>
             ) : (
               challenges.map((c) => {
-                const isCreator = c.creatorId === liveSessions[0]?.userId || c.creatorName === "You"; // dummy tracking fallback
+                const isCreator = c.creatorId === token;
                 const status = c.status;
 
                 return (
@@ -344,7 +345,7 @@ export default function SocialPanel() {
                           Target: <strong className="text-white">{c.targetValue}m</strong> race
                         </span>
                         {/* If in pending and you're not the creator, you can Accept or Reject */}
-                        {c.friendId !== battleFriendId ? (
+                        {c.friendId === token ? (
                           <div className="flex space-x-2">
                             <button
                               onClick={() => { synth.playStart(); acceptChallenge(c.id); }}
