@@ -12,41 +12,41 @@ import ReflectionModal from "./ReflectionModal";
 type FocusTheme = 'classic' | 'space' | 'cafe' | 'cyber' | 'mountain';
 
 export default function TimerPanel() {
-  const { subjects, logSession, sendTimerHeartbeat, stopTimerHeartbeat } = useApp();
-
-  // Selection configurations
-  const [selectedSubject, setSelectedSubject] = useState("");
-  const [topicName, setTopicName] = useState("");
-  const [timerType, setTimerType] = useState<'pomodoro' | 'stopwatch'>('pomodoro');
-  
-  // Custom Game variables
-  const [moodBefore, setMoodBefore] = useState<'tired' | 'okay' | 'energetic' | 'distracted' | 'calm'>("okay");
-  const [focusTheme, setFocusTheme] = useState<FocusTheme>("classic");
-
-  // Reflection log state triggers
-  const [isReflectionOpen, setIsReflectionOpen] = useState(false);
-  const [pendingSession, setPendingSession] = useState<{
-    subject: string;
-    topic: string;
-    duration: number;
-    type: 'pomodoro' | 'stopwatch';
-  } | null>(null);
+  const { 
+    subjects, 
+    logSession, 
+    sendTimerHeartbeat, 
+    stopTimerHeartbeat,
+    timerIsRunning: isRunning,
+    setTimerIsRunning: setIsRunning,
+    timerType,
+    setTimerType,
+    timerTimeRemaining: timeRemaining,
+    setTimerTimeRemaining: setTimeRemaining,
+    timerElapsedSeconds: elapsedSeconds,
+    setTimerElapsedSeconds: setElapsedSeconds,
+    timerSelectedSubject: selectedSubject,
+    setTimerSelectedSubject: setSelectedSubject,
+    timerTopicName: topicName,
+    setTimerTopicName: setTopicName,
+    timerMoodBefore: moodBefore,
+    setTimerMoodBefore: setMoodBefore,
+    timerFocusTheme: focusTheme,
+    setTimerFocusTheme: setFocusTheme,
+    timerAmbientSound: ambientSound,
+    setTimerAmbientSound: setAmbientSound,
+    timerIsReflectionOpen: isReflectionOpen,
+    setTimerIsReflectionOpen: setIsReflectionOpen,
+    timerPendingSession: pendingSession,
+    setTimerPendingSession: setPendingSession
+  } = useApp();
 
   // Audio state
-  const [ambientSound, setAmbientSound] = useState<string>("none");
   const audioContextRef = useRef<AudioContext | null>(null);
   const noiseNodeRef = useRef<AudioNode | null>(null);
 
-  // Core Timer variables
-  const [timeRemaining, setTimeRemaining] = useState(1500); // 25 mins
-  const [elapsedSeconds, setElapsedSeconds] = useState(0); // For stopwatch or counting studied session
-  const [isRunning, setIsRunning] = useState(false);
-  
   // Immersive focus mode state (fullscreen blackout)
   const [isImmersive, setIsImmersive] = useState(false);
-
-  // Tracker parameters for heartbeats
-  const heartIntervalRef = useRef<any>(null);
 
   // Pre-configured list subjects default selection
   useEffect(() => {
@@ -134,66 +134,19 @@ export default function TimerPanel() {
     }
   };
 
-  // Timer run loop ticker
+  // Active page-view ticker for subtle clock tick-sounds
   useEffect(() => {
-    let ticker: any;
-    
+    let audioTickSec: any;
     if (isRunning) {
       synth.playTick();
-      ticker = setInterval(() => {
-        if (timerType === 'pomodoro') {
-          setTimeRemaining((prev) => {
-            if (prev <= 1) {
-              // Time Completed!
-              handleTimerCompleted();
-              return 0;
-            }
-            return prev - 1;
-          });
-          setElapsedSeconds((prev) => prev + 1);
-        } else {
-          // Stopwatch counts up indefinitely
-          setElapsedSeconds((prev) => prev + 1);
-        }
+      audioTickSec = setInterval(() => {
+        synth.playTick();
       }, 1000);
-
-      // Spin up active co-working heartbeat triggers (every 3 seconds)
-      heartIntervalRef.current = setInterval(() => {
-        const sub = selectedSubject || "General study work";
-        const topic = topicName || "Uninterrupted quiet slot";
-        const elapsed = timerType === 'pomodoro' ? (1500 - timeRemaining) : elapsedSeconds;
-        sendTimerHeartbeat(sub, topic, elapsed, false);
-      }, 3000);
-
     } else {
       stopAmbientSound();
-      clearInterval(ticker);
-      clearInterval(heartIntervalRef.current);
-      stopTimerHeartbeat();
     }
-
-    return () => {
-      clearInterval(ticker);
-      clearInterval(heartIntervalRef.current);
-    };
-  }, [isRunning, timerType, selectedSubject, topicName]);
-
-  const handleTimerCompleted = () => {
-    setIsRunning(false);
-    synth.playAchievement();
-    
-    const loggedSubject = selectedSubject || "General Study";
-    const loggedTopic = topicName || "Pomodoro Finished";
-    const duration = elapsedSeconds > 0 ? elapsedSeconds : 1500;
-
-    setPendingSession({
-      subject: loggedSubject,
-      topic: loggedTopic,
-      duration,
-      type: 'pomodoro'
-    });
-    setIsReflectionOpen(true);
-  };
+    return () => clearInterval(audioTickSec);
+  }, [isRunning]);
 
   const handleToggleTimer = () => {
     synth.playTick();

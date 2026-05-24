@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useRef } from "react";
 import { 
   User, 
   StudySession, 
@@ -153,6 +153,40 @@ interface AppContextType {
   stopTimerHeartbeat: () => void;
   dismissNotifications: () => void;
   triggerAISuggestion: () => void;
+
+  // Global persistent Timer state
+  timerIsRunning: boolean;
+  setTimerIsRunning: React.Dispatch<React.SetStateAction<boolean>>;
+  timerType: 'pomodoro' | 'stopwatch';
+  setTimerType: React.Dispatch<React.SetStateAction<'pomodoro' | 'stopwatch'>>;
+  timerTimeRemaining: number;
+  setTimerTimeRemaining: React.Dispatch<React.SetStateAction<number>>;
+  timerElapsedSeconds: number;
+  setTimerElapsedSeconds: React.Dispatch<React.SetStateAction<number>>;
+  timerSelectedSubject: string;
+  setTimerSelectedSubject: React.Dispatch<React.SetStateAction<string>>;
+  timerTopicName: string;
+  setTimerTopicName: React.Dispatch<React.SetStateAction<string>>;
+  timerMoodBefore: 'tired' | 'okay' | 'energetic' | 'distracted' | 'calm';
+  setTimerMoodBefore: React.Dispatch<React.SetStateAction<'tired' | 'okay' | 'energetic' | 'distracted' | 'calm'>>;
+  timerFocusTheme: 'classic' | 'space' | 'cafe' | 'cyber' | 'mountain';
+  setTimerFocusTheme: React.Dispatch<React.SetStateAction<'classic' | 'space' | 'cafe' | 'cyber' | 'mountain'>>;
+  timerAmbientSound: string;
+  setTimerAmbientSound: React.Dispatch<React.SetStateAction<string>>;
+  timerIsReflectionOpen: boolean;
+  setTimerIsReflectionOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  timerPendingSession: {
+    subject: string;
+    topic: string;
+    duration: number;
+    type: 'pomodoro' | 'stopwatch';
+  } | null;
+  setTimerPendingSession: React.Dispatch<React.SetStateAction<{
+    subject: string;
+    topic: string;
+    duration: number;
+    type: 'pomodoro' | 'stopwatch';
+  } | null>>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -191,6 +225,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Keep track of optional temp-registration username
   const [tempUsername, setTempUsername] = useState<string>("");
+
+  // Global Timer and Stopwatch background state
+  const [timerIsRunning, setTimerIsRunning] = useState<boolean>(false);
+  const [timerType, setTimerType] = useState<'pomodoro' | 'stopwatch'>('pomodoro');
+  const [timerTimeRemaining, setTimerTimeRemaining] = useState<number>(1500); // 25 mins
+  const [timerElapsedSeconds, setTimerElapsedSeconds] = useState<number>(0);
+  const [timerSelectedSubject, setTimerSelectedSubject] = useState<string>("");
+  const [timerTopicName, setTimerTopicName] = useState<string>("");
+  const [timerMoodBefore, setTimerMoodBefore] = useState<'tired' | 'okay' | 'energetic' | 'distracted' | 'calm'>("okay");
+  const [timerFocusTheme, setTimerFocusTheme] = useState<'classic' | 'space' | 'cafe' | 'cyber' | 'mountain'>("classic");
+  const [timerAmbientSound, setTimerAmbientSound] = useState<string>("none");
+  const [timerIsReflectionOpen, setTimerIsReflectionOpen] = useState<boolean>(false);
+  const [timerPendingSession, setTimerPendingSession] = useState<{
+    subject: string;
+    topic: string;
+    duration: number;
+    type: 'pomodoro' | 'stopwatch';
+  } | null>(null);
 
   // Firebase auth state synchronizer
   useEffect(() => {
@@ -592,6 +644,90 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       handleFirestoreError(e, OperationType.DELETE, `live_sessions/${token}`);
     }
   };
+
+  // Background interval logic with drift compensation for background / throttle states
+  const lastTickRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    let ticker: any;
+    if (timerIsRunning) {
+      lastTickRef.current = Date.now();
+      ticker = setInterval(() => {
+        const now = Date.now();
+        const diffSeconds = Math.round((now - (lastTickRef.current || now)) / 1000);
+        if (diffSeconds > 0) {
+          if (timerType === 'pomodoro') {
+            setTimerTimeRemaining((prev) => {
+              const nextVal = prev - diffSeconds;
+              return nextVal < 0 ? 0 : nextVal;
+            });
+            setTimerElapsedSeconds((prev) => prev + diffSeconds);
+          } else {
+            setTimerElapsedSeconds((prev) => prev + diffSeconds);
+          }
+          lastTickRef.current = now;
+        }
+      }, 1000);
+    } else {
+      lastTickRef.current = null;
+    }
+    return () => clearInterval(ticker);
+  }, [timerIsRunning, timerType]);
+
+  // Handle Pomodoro zero completion
+  useEffect(() => {
+    if (timerType === 'pomodoro' && timerIsRunning && timerTimeRemaining === 0) {
+      setTimerIsRunning(false);
+      try {
+        synth.playAchievement();
+      } catch (e) {}
+      setTimerPendingSession({
+        subject: timerSelectedSubject || "General Study",
+        topic: timerTopicName || "Pomodoro Finished",
+        duration: timerElapsedSeconds > 0 ? timerElapsedSeconds : 1500,
+        type: 'pomodoro'
+      });
+      setTimerIsReflectionOpen(true);
+    }
+  }, [timerTimeRemaining, timerIsRunning, timerType, timerSelectedSubject, timerTopicName, timerElapsedSeconds]);
+
+  // Refs to avoid frequent interval resets and excessive database traffic
+  const timerSelectedSubjectRef = useRef(timerSelectedSubject);
+  const timerTopicNameRef = useRef(timerTopicName);
+  const timerElapsedSecondsRef = useRef(timerElapsedSeconds);
+
+  useEffect(() => {
+    timerSelectedSubjectRef.current = timerSelectedSubject;
+  }, [timerSelectedSubject]);
+
+  useEffect(() => {
+    timerTopicNameRef.current = timerTopicName;
+  }, [timerTopicName]);
+
+  useEffect(() => {
+    timerElapsedSecondsRef.current = timerElapsedSeconds;
+  }, [timerElapsedSeconds]);
+
+  // Active co-working telemetry heartbeat loop
+  useEffect(() => {
+    let heart: any;
+    if (timerIsRunning) {
+      const sendImmediate = () => {
+        const sub = timerSelectedSubjectRef.current || "General study work";
+        const topic = timerTopicNameRef.current || "Uninterrupted quiet slot";
+        sendTimerHeartbeat(sub, topic, timerElapsedSecondsRef.current, false);
+      };
+
+      sendImmediate();
+
+      heart = setInterval(() => {
+        sendImmediate();
+      }, 3000);
+    } else {
+      stopTimerHeartbeat();
+    }
+    return () => clearInterval(heart);
+  }, [timerIsRunning]);
 
   // Helper helper to award a badge instantly with modal and notification
   const unlockBadge = async (badgeId: string, title: string, description: string, icon: string) => {
@@ -1195,6 +1331,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         stopTimerHeartbeat,
         dismissNotifications,
         triggerAISuggestion,
+        timerIsRunning,
+        setTimerIsRunning,
+        timerType,
+        setTimerType,
+        timerTimeRemaining,
+        setTimerTimeRemaining,
+        timerElapsedSeconds,
+        setTimerElapsedSeconds,
+        timerSelectedSubject,
+        setTimerSelectedSubject,
+        timerTopicName,
+        setTimerTopicName,
+        timerMoodBefore,
+        setTimerMoodBefore,
+        timerFocusTheme,
+        setTimerFocusTheme,
+        timerAmbientSound,
+        setTimerAmbientSound,
+        timerIsReflectionOpen,
+        setTimerIsReflectionOpen,
+        timerPendingSession,
+        setTimerPendingSession,
       }}
     >
       {children}
