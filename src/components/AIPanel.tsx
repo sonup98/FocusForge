@@ -32,11 +32,11 @@ export default function AIPanel() {
         </div>
 
         <h2 className="font-display font-bold text-lg text-white tracking-wide">
-          Gemini AI Cognitive Oracle
+          AI Study Coach
         </h2>
         
         <p className="text-slate-400 text-xs mt-2 max-w-lg leading-relaxed">
-          Unlock predictive insights about your study sessions, peak hours efficiency, and subject weak spots. The Forge AI model decodes your telemetry profile securely.
+          Our AI analyzes your study patterns to give you helpful, personalized advice.
         </p>
 
         <button
@@ -48,12 +48,12 @@ export default function AIPanel() {
           {aiLoading ? (
             <span className="flex items-center space-x-2">
               <Sparkles className="w-4 h-4 animate-spin" />
-              <span>Decoding Brain Vectors...</span>
+              <span>Analyzing study habits...</span>
             </span>
           ) : (
             <span className="flex items-center space-x-2">
               <Wand2 className="w-4 h-4 fill-white" />
-              <span>Generate Cognitive Advice</span>
+              <span>Get AI Study Advice</span>
             </span>
           )}
         </button>
@@ -70,7 +70,7 @@ export default function AIPanel() {
             <div className="glass-panel p-6 rounded-xl border-l-[3px] border-brand-cyan">
               <div className="flex items-center space-x-2.5 mb-3">
                 <Brain className="w-5 h-5 text-brand-cyan" />
-                <h3 className="font-display font-bold text-xs text-brand-cyan uppercase tracking-wider">Predictive Weak-Spot Diagnose</h3>
+                <h3 className="font-display font-bold text-xs text-brand-cyan uppercase tracking-wider">Focus Analysis</h3>
               </div>
               <p className="text-slate-300 text-xs leading-relaxed leading-normal">
                 {aiSuggestion.diagnosis}
@@ -81,7 +81,7 @@ export default function AIPanel() {
             <div className="glass-panel p-6 rounded-xl border-l-[3px] border-brand-purple">
               <div className="flex items-center space-x-2.5 mb-3">
                 <Wand2 className="w-5 h-5 text-brand-purple" />
-                <h3 className="font-display font-bold text-xs text-brand-purple uppercase tracking-wider">Optimal Pacing Blueprint</h3>
+                <h3 className="font-display font-bold text-xs text-brand-purple uppercase tracking-wider">Action Plan</h3>
               </div>
               <p className="text-slate-300 text-xs leading-relaxed leading-normal">
                 {aiSuggestion.blueprint}
@@ -93,7 +93,7 @@ export default function AIPanel() {
           {/* Motivational banner below */}
           <div className="p-6 rounded-xl bg-gradient-to-r from-brand-blue/5 via-brand-purple/5 to-brand-cyan/5 border border-white/5 text-center relative overflow-hidden">
             <div className="absolute top-0 right-10 w-24 h-px bg-gradient-to-r from-transparent to-brand-cyan/30" />
-            <span className="text-[9px] font-mono tracking-widest text-brand-cyan uppercase mb-2 block">EMOTIONAL CATALYST OVERRIDE</span>
+            <span className="text-[9px] font-mono tracking-widest text-brand-cyan uppercase mb-2 block">Motivational Quote</span>
             <p className="text-xs italic text-slate-200 px-4 leading-relaxed">
               "{aiSuggestion.motivation}"
             </p>
@@ -104,7 +104,7 @@ export default function AIPanel() {
         /* Empty placeholder state */
         <div className="p-12 text-center rounded-2xl border border-dashed border-white/5 opacity-50">
           <Brain className="w-8 h-8 text-slate-700 mx-auto mb-2" />
-          <p className="text-xs text-slate-500 font-mono">Telemetry awaiting diagnostic injection.</p>
+          <p className="text-xs text-slate-500 font-mono">Ready for AI advice.</p>
         </div>
       )}
 

@@ -5,8 +5,11 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useApp } from "./AppContext";
-import { Play, Pause, RotateCcw, Volume2, Maximize2, ShieldAlert, Sparkles, VolumeX, EyeOff, Zap, CheckCircle } from "lucide-react";
+import { Play, Pause, RotateCcw, Volume2, Maximize2, ShieldAlert, Sparkles, VolumeX, EyeOff, Zap, CheckCircle, Flame, Target, Sparkle } from "lucide-react";
 import { formatTime, synth } from "../utils";
+import ReflectionModal from "./ReflectionModal";
+
+type FocusTheme = 'classic' | 'space' | 'cafe' | 'cyber' | 'mountain';
 
 export default function TimerPanel() {
   const { subjects, logSession, sendTimerHeartbeat, stopTimerHeartbeat } = useApp();
@@ -16,6 +19,19 @@ export default function TimerPanel() {
   const [topicName, setTopicName] = useState("");
   const [timerType, setTimerType] = useState<'pomodoro' | 'stopwatch'>('pomodoro');
   
+  // Custom Game variables
+  const [moodBefore, setMoodBefore] = useState<'tired' | 'okay' | 'energetic' | 'distracted' | 'calm'>("okay");
+  const [focusTheme, setFocusTheme] = useState<FocusTheme>("classic");
+
+  // Reflection log state triggers
+  const [isReflectionOpen, setIsReflectionOpen] = useState(false);
+  const [pendingSession, setPendingSession] = useState<{
+    subject: string;
+    topic: string;
+    duration: number;
+    type: 'pomodoro' | 'stopwatch';
+  } | null>(null);
+
   // Audio state
   const [ambientSound, setAmbientSound] = useState<string>("none");
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -162,27 +178,27 @@ export default function TimerPanel() {
     };
   }, [isRunning, timerType, selectedSubject, topicName]);
 
-  const handleTimerCompleted = async () => {
+  const handleTimerCompleted = () => {
     setIsRunning(false);
     synth.playAchievement();
     
-    const loggedSubject = selectedSubject || "React & TypeScript";
+    const loggedSubject = selectedSubject || "General Study";
     const loggedTopic = topicName || "Pomodoro Finished";
     const duration = elapsedSeconds > 0 ? elapsedSeconds : 1500;
 
-    await logSession(loggedSubject, loggedTopic, duration, 'pomodoro');
-    
-    // reset parameters
-    setTimeRemaining(1500);
-    setElapsedSeconds(0);
-    alert(`🎉 Pomodoro chunk complete! Focus logs synced. Level XP awarded.`);
+    setPendingSession({
+      subject: loggedSubject,
+      topic: loggedTopic,
+      duration,
+      type: 'pomodoro'
+    });
+    setIsReflectionOpen(true);
   };
 
   const handleToggleTimer = () => {
     synth.playTick();
     if (isRunning) {
       setIsRunning(false);
-      // Heartbeat paused status
       sendTimerHeartbeat(selectedSubject || "General Study", topicName, elapsedSeconds, true);
     } else {
       setIsRunning(true);
@@ -199,20 +215,48 @@ export default function TimerPanel() {
     setElapsedSeconds(0);
   };
 
-  const handleManualStopWatchLog = async () => {
+  const handleManualStopWatchLog = () => {
     synth.playTick();
     if (elapsedSeconds < 10) {
-      alert("Study sprint too short to consolidate. Log at least 10 seconds.");
+      alert("Study sprint too short. Study for at least 10 seconds to generate focus logs!");
       return;
     }
     setIsRunning(false);
-    const loggedSubject = selectedSubject || "Data Structures & Algos";
+    const loggedSubject = selectedSubject || "General Study";
     const loggedTopic = topicName || "Manual Focus Log";
-    
-    await logSession(loggedSubject, loggedTopic, elapsedSeconds, 'stopwatch');
-    
+
+    setPendingSession({
+      subject: loggedSubject,
+      topic: loggedTopic,
+      duration: elapsedSeconds,
+      type: 'stopwatch'
+    });
+    setIsReflectionOpen(true);
+  };
+
+  const handleSaveReflection = async (
+    moodAfter: 'tired' | 'okay' | 'energetic' | 'distracted' | 'calm',
+    reflection: { learned: string; wins: string; struggles: string }
+  ) => {
+    if (!pendingSession) return;
+    try {
+      await logSession(
+        pendingSession.subject,
+        pendingSession.topic,
+        pendingSession.duration,
+        pendingSession.type,
+        moodBefore,
+        moodAfter,
+        reflection
+      );
+    } catch (e) {
+      console.error("Save session failed: ", e);
+    }
+
+    setPendingSession(null);
+    setIsReflectionOpen(false);
+    setTimeRemaining(1500);
     setElapsedSeconds(0);
-    alert(`🎯 Session recorded! Elapsed focus stats successfully fused.`);
   };
 
   const toggleImmersiveMode = () => {
@@ -220,26 +264,59 @@ export default function TimerPanel() {
     setIsImmersive(!isImmersive);
   };
 
+  // Compute background gradient classes based on focusTheme
+  const getThemeBackground = () => {
+    switch (focusTheme) {
+      case "space":
+        return "bg-[#090514] text-[#A699CC] shadow-[0_0_80px_rgba(139,92,246,0.15)]";
+      case "cafe":
+        return "bg-[#140D08] text-[#D4C3B3] shadow-[0_0_80px_rgba(217,119,6,0.12)]";
+      case "cyber":
+        return "bg-[#020C0A] text-[#9EE8DA] shadow-[0_0_80px_rgba(16,185,129,0.15)]";
+      case "mountain":
+        return "bg-[#050D11] text-[#9DCCD4] shadow-[0_0_80px_rgba(6,182,212,0.12)]";
+      default:
+        return "bg-brand-bg text-slate-100";
+    }
+  };
+
   return (
-    <div className={`space-y-6 ${isImmersive ? "fixed inset-0 z-50 bg-[#060A13] flex items-center justify-center p-6 space-y-0" : ""}`}>
+    <div className={`space-y-6 transition-all duration-700 ${isImmersive ? "fixed inset-0 z-50 flex items-center justify-center p-6 space-y-0" : ""}`} style={{ backgroundColor: isImmersive ? (focusTheme === "space" ? "#090514" : focusTheme === "cafe" ? "#140D08" : focusTheme === "cyber" ? "#020C0A" : focusTheme === "mountain" ? "#050D11" : "#060A13") : undefined }}>
       
+      {/* Reflection Modal */}
+      <ReflectionModal
+        isOpen={isReflectionOpen}
+        subject={pendingSession?.subject || "General Study"}
+        topic={pendingSession?.topic || "Study Sprint"}
+        durationSeconds={pendingSession?.duration || 0}
+        timerType={pendingSession?.type || 'pomodoro'}
+        moodBefore={moodBefore}
+        onSave={handleSaveReflection}
+        onCancel={() => { setIsReflectionOpen(false); setPendingSession(null); }}
+      />
+
       {/* Immersive Dark Mode escape banner */}
       {isImmersive && (
         <button
           onClick={toggleImmersiveMode}
-          className="absolute top-6 right-6 px-4 py-2 text-xs font-mono tracking-widest text-brand-blue border border-brand-blue/30 rounded-lg bg-brand-dark/80 flex items-center space-x-2 hover:bg-brand-blue/10 hover:text-white"
+          className="absolute top-6 right-6 px-4 py-2 text-xs font-mono tracking-widest text-brand-blue border border-brand-blue/30 rounded-lg bg-brand-dark/80 flex items-center space-x-2 hover:bg-brand-blue/10 hover:text-white transition-all"
         >
           <EyeOff className="w-3.5 h-3.5" />
-          <span>ESC COGNITIVE LOCKOUT</span>
+          <span>Exit Fullscreen focus room</span>
         </button>
       )}
 
       {/* Main Study Arena Card Layout */}
-      <div className={`w-full max-w-xl mx-auto glass-panel p-8 rounded-2xl relative overflow-hidden flex flex-col items-center ${isImmersive ? "shadow-[0_0_100px_rgba(77,168,255,0.08)] scale-[1.05]" : ""}`}>
+      <div className={`w-full max-w-xl mx-auto glass-panel p-8 rounded-2xl relative overflow-hidden flex flex-col items-center transition-all duration-700 ${getThemeBackground()} ${isImmersive ? "scale-[1.08] shadow-[0_0_120px_rgba(77,168,255,0.15)] border-white/10" : "border-white/5"}`}>
         
-        {/* Neon corner lines for tech feel */}
-        <div className="absolute top-0 left-0 w-20 h-px bg-gradient-to-r from-brand-blue/30 to-transparent" />
-        <div className="absolute top-0 left-0 h-20 w-px bg-gradient-to-b from-brand-blue/30 to-transparent" />
+        {/* Particle/Aesthetic overlays for Immersive settings */}
+        {isImmersive && focusTheme === "space" && (
+          <div className="absolute inset-0 pointer-events-none opacity-40">
+            <div className="absolute top-1/4 left-1/4 w-1.5 h-1.5 bg-brand-blue rounded-full animate-ping duration-1000" />
+            <div className="absolute top-2/3 right-1/4 w-1 h-1 bg-brand-purple rounded-full animate-pulse" />
+            <div className="absolute bottom-1/5 left-1/2 w-2 h-2 bg-brand-cyan rounded-full animate-ping duration-3000" />
+          </div>
+        )}
 
         {/* Configurations Bar - Only visible in standard screen mode */}
         {!isImmersive && (
@@ -253,7 +330,7 @@ export default function TimerPanel() {
                     : "text-slate-400 hover:text-white"
                 }`}
               >
-                POMODORO CRUCIBLE
+                Pomodoro Timer
               </button>
               <button
                 onClick={() => { synth.playTick(); setTimerType('stopwatch'); handleResetTimer(); }}
@@ -263,15 +340,15 @@ export default function TimerPanel() {
                     : "text-slate-400 hover:text-white"
                 }`}
               >
-                ENGINE CHRONO
+                Stopwatch Tracker
               </button>
             </div>
 
             <button
               onClick={toggleImmersiveMode}
               id="timer_immersive_btn"
-              className="w-8 h-8 rounded-lg flex items-center justify-center bg-white/[0.02] border border-white/5 text-slate-400 hover:text-white"
-              title="Activate Distraction Dimmer"
+              className="w-8 h-8 rounded-lg flex items-center justify-center bg-white/[0.02] border border-white/5 text-slate-400 hover:text-white transition-all"
+              title="Fullscreen Focus Room"
             >
               <Maximize2 className="w-4 h-4" />
             </button>
@@ -280,35 +357,70 @@ export default function TimerPanel() {
 
         {/* Target configuration dropdown inputs */}
         {!isImmersive && (
-          <div className="w-full grid grid-cols-2 gap-4 mb-6 text-left">
-            <div>
-              <label className="block text-[9px] font-mono text-slate-500 uppercase mb-1.5">Focus Crucible</label>
-              <select
-                value={selectedSubject}
-                onChange={(e) => { synth.playTick(); setSelectedSubject(e.target.value); }}
-                className="w-full px-3 py-2.5 bg-brand-bg border border-white/10 rounded-xl text-xs text-slate-100 focus:border-brand-blue outline-none transition-all"
-              >
-                {subjects.length === 0 ? (
-                  <option value="">Default Focus</option>
-                ) : (
-                  subjects.map((sub) => (
-                    <option key={sub.id} value={sub.name}>
-                      {sub.name}
-                    </option>
-                  ))
-                )}
-              </select>
+          <div className="w-full space-y-4 mb-6 text-left">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-[10px] text-slate-500 uppercase mb-1.5 font-sans font-semibold">Select Subject</label>
+                <select
+                  value={selectedSubject}
+                  onChange={(e) => { synth.playTick(); setSelectedSubject(e.target.value); }}
+                  className="w-full px-3 py-2 bg-brand-bg/50 border border-white/10 rounded-xl text-xs text-slate-100 focus:border-brand-blue outline-none transition-all cursor-pointer"
+                >
+                  {subjects.length === 0 ? (
+                    <option value="">Default Subject</option>
+                  ) : (
+                    subjects.map((sub) => (
+                      <option key={sub.id} value={sub.name}>
+                        {sub.name}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[10px] text-slate-500 uppercase mb-1.5 font-sans font-semibold">Study Topic</label>
+                <input
+                  type="text"
+                  value={topicName}
+                  onChange={(e) => setTopicName(e.target.value)}
+                  className="w-full px-3 py-2 bg-brand-bg/50 border border-white/10 rounded-xl text-xs text-slate-100 focus:border-brand-blue outline-none transition-all placeholder:text-slate-600"
+                  placeholder="e.g. Mathematics, Homework"
+                />
+              </div>
             </div>
 
-            <div>
-              <label className="block text-[9px] font-mono text-slate-500 uppercase mb-1.5">Action Subtopic</label>
-              <input
-                type="text"
-                value={topicName}
-                onChange={(e) => setTopicName(e.target.value)}
-                className="w-full px-3 py-2 bg-brand-bg border border-white/10 rounded-xl text-xs text-slate-100 focus:border-brand-blue outline-none transition-all placeholder:text-slate-600"
-                placeholder="e.g. Advanced Trees"
-              />
+            {/* Custom Gamified configurations */}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-[10px] text-slate-500 uppercase mb-1.5 font-sans font-semibold">My Current Mood</label>
+                <select
+                  value={moodBefore}
+                  onChange={(e) => { synth.playTick(); setMoodBefore(e.target.value as any); }}
+                  className="w-full px-3 py-2 bg-brand-bg/50 border border-white/10 rounded-xl text-xs text-slate-100 focus:border-brand-blue outline-none transition-all cursor-pointer"
+                >
+                  <option value="okay">✨ Focused / Okay</option>
+                  <option value="calm">🧘 Tranquil / Calm</option>
+                  <option value="energetic">⚡ Hyper / Energetic</option>
+                  <option value="tired">🥱 Lethargic / Tired</option>
+                  <option value="distracted">🌀 Scattered / Distracted</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[10px] text-slate-500 uppercase mb-1.5 font-sans font-semibold">Study Environment</label>
+                <select
+                  value={focusTheme}
+                  onChange={(e) => { synth.playTick(); setFocusTheme(e.target.value as any); }}
+                  className="w-full px-3 py-2 bg-brand-bg/50 border border-white/10 rounded-xl text-xs text-slate-100 focus:border-brand-blue outline-none transition-all cursor-pointer"
+                >
+                  <option value="classic">🌌 Classic Gray space</option>
+                  <option value="space">🛰️ Cosmic Space rumble</option>
+                  <option value="cafe">☕ Cozy Rainforest Café</option>
+                  <option value="cyber">🤖 Cyber Neon Grid</option>
+                  <option value="mountain">🌲 Mountain wilderness</option>
+                </select>
+              </div>
             </div>
           </div>
         )}
@@ -333,8 +445,8 @@ export default function TimerPanel() {
               </div>
             )}
             
-            <p className="text-[10px] font-mono text-slate-500 uppercase tracking-widest mt-1.5 flex items-center justify-center space-x-1.5">
-              <span>{isRunning ? "COG LOCK ACTIVE" : "LOCKOUT IDLE"}</span>
+            <p className="text-[10px] font-sans text-slate-500 uppercase tracking-widest mt-1.5 flex items-center justify-center space-x-1.5 font-semibold">
+              <span>{isRunning ? "Timer Active" : "Timer Paused"}</span>
             </p>
           </div>
         </div>
@@ -369,7 +481,7 @@ export default function TimerPanel() {
               disabled={elapsedSeconds === 0}
             >
               <CheckCircle className="w-4 h-4" />
-              <span>SEC SPRINT</span>
+              <span>Save Session</span>
             </button>
           ) : (
             <div className="w-11 h-11" /> // Spacer matching stopwatch size
@@ -380,9 +492,9 @@ export default function TimerPanel() {
         {/* Ambient Sound synthesis section */}
         {!isImmersive && (
           <div className="w-full mt-8 pt-6 border-t border-white/5 flex items-center justify-between">
-            <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider flex items-center space-x-1.5">
+            <span className="text-[10px] font-sans font-semibold text-slate-500 uppercase tracking-wider flex items-center space-x-1.5">
               <Volume2 className="w-3.5 h-3.5" />
-              <span>COGNITIVE SOUND MASK:</span>
+              <span>Focus Sound:</span>
             </span>
 
             <div className="flex space-x-2.5">

@@ -30,7 +30,7 @@ export default function DashboardOverview({ onNavigateToTab }: DashboardOverview
         <div className="bg-brand-blue/5 border border-brand-blue/15 rounded-xl px-4 py-2 flex items-center justify-between text-xs overflow-hidden">
           <div className="flex items-center space-x-2 shrink-0">
             <span className="w-2.5 h-2.5 rounded-full bg-brand-cyan animate-ping shrink-0" />
-            <span className="font-mono text-slate-400">SYNCED CHANNELS active:</span>
+            <span className="font-sans text-slate-400 font-semibold font-mono">Friends studying now:</span>
           </div>
           <div className="flex items-center space-x-6 overflow-x-auto no-scrollbar scroll-smooth pl-4">
             {liveSessions.map((session, index) => (
@@ -56,13 +56,13 @@ export default function DashboardOverview({ onNavigateToTab }: DashboardOverview
             <Sparkles className="w-5 h-5 text-brand-lime animate-pulse" />
           </h1>
           <p className="text-[#94A3B8] text-xs mt-1.5 max-w-xl">
-            You're outperforming {stats.productivityScore}% of your friends today. Slices of cognitive intervals have been calibrated.
+            You're outperforming {stats.productivityScore}% of your friends today. Keep up the amazing work!
           </p>
         </div>
 
         <div className="flex space-x-4 mt-4 md:mt-0 z-10 shrink-0">
           <div className="px-4 py-2 bg-[#121A2B]/60 backdrop-blur-md rounded-lg border border-white/5 flex items-center space-x-2">
-            <span className="text-[#A3E635] font-bold font-mono text-xs">🔥 {user?.streak || 14} DAY STREAK</span>
+            <span className="text-[#A3E635] font-bold font-mono text-xs">🔥 {stats.streak || 1} DAY STREAK</span>
           </div>
           <button
             onClick={() => handleQuickTabSelect("timer")}
@@ -72,6 +72,36 @@ export default function DashboardOverview({ onNavigateToTab }: DashboardOverview
             <Zap className="w-3.5 h-3.5 fill-white text-white" />
             <span>Start Session</span>
           </button>
+        </div>
+      </div>
+
+      {/* RPG LEVEL & XP PROGRESSION HUDS */}
+      <div className="p-5 rounded-2xl bg-gradient-to-r from-brand-purple/10 to-brand-blue/10 border border-brand-purple/20">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-3">
+          <div className="text-left">
+            <span className="text-[9px] font-mono tracking-widest text-[#A699CC] uppercase font-bold">Forge Character Stat</span>
+            <h2 className="text-white font-display font-medium text-sm flex items-center space-x-2 mt-0.5">
+              <span>Class rank:</span>
+              <span className="text-brand-purple font-bold font-mono">LEVEL {user?.level || 1}</span>
+              <span className="text-xs text-slate-400">({(user?.level || 1) >= 5 ? "Forge Sovereign 👑" : (user?.level || 1) >= 3 ? "Elite Sage 🧠" : "Active Novice ⚔️"})</span>
+            </h2>
+          </div>
+          <div className="text-right mt-1.5 md:mt-0">
+            <span className="text-xs font-mono font-bold text-white">{stats.xp || 0} Total XP</span>
+          </div>
+        </div>
+
+        {/* Level progress bar */}
+        <div className="w-full bg-brand-bg/50 h-3 rounded-full overflow-hidden border border-white/5 p-[2px]">
+          <div 
+            className="bg-gradient-to-r from-brand-purple via-brand-pink to-brand-cyan h-full rounded-full transition-all duration-1000 shadow-[0_0_15px_rgba(139,92,246,0.6)]"
+            style={{ width: `${Math.max(8, Math.min(100, (stats.xp || 0) % 100 || 25))}%` }}
+          />
+        </div>
+
+        <div className="flex justify-between items-center mt-2">
+          <span className="text-[10px] text-slate-500 font-sans">Level Progress Bar</span>
+          <span className="text-[10px] text-[#22D3EE] font-mono font-bold">{(stats.xp || 0) % 100}/100 XP to next level</span>
         </div>
       </div>
 
@@ -93,48 +123,48 @@ export default function DashboardOverview({ onNavigateToTab }: DashboardOverview
         {/* Streak Multiplying Card */}
         <div className="glass-panel p-5 rounded-xl hover:border-rose-500/20 transition-colors flex flex-col justify-between h-32">
           <div className="flex justify-between items-center">
-            <span className="text-[10px] font-mono text-slate-500 uppercase">Streak Burn</span>
+            <span className="text-[10px] font-sans font-semibold text-slate-500 uppercase">Daily Streak</span>
             <Flame className="w-4 h-4 text-rose-400" />
           </div>
           <div>
             <div className="text-2xl font-display font-bold text-white text-rose-400">{stats.streak}d</div>
-            <p className="text-[9px] text-slate-400 mt-1 uppercase tracking-wider">Active Consecutives</p>
+            <p className="text-[9px] text-slate-400 mt-1 uppercase tracking-wider">Consecutive days</p>
           </div>
         </div>
 
         {/* Goals Meter Card */}
         <div className="glass-panel p-5 rounded-xl hover:border-brand-purple/20 transition-colors flex flex-col justify-between h-32" onClick={() => handleQuickTabSelect("planner")}>
           <div className="flex justify-between items-center">
-            <span className="text-[10px] font-mono text-slate-500 uppercase">Active Targets</span>
+            <span className="text-[10px] font-sans font-semibold text-slate-500 uppercase">Active Goals</span>
             <Target className="w-4 h-4 text-brand-purple" />
           </div>
           <div>
             <div className="text-2xl font-display font-bold text-white text-brand-purple">{activeGoals.length} Goals</div>
-            <p className="text-[9px] text-slate-400 mt-1 uppercase tracking-wider">Unfinished Sprints</p>
+            <p className="text-[9px] text-slate-400 mt-1 uppercase tracking-wider">In progress</p>
           </div>
         </div>
 
         {/* Cognitive Index Score */}
         <div className="glass-panel p-5 rounded-xl hover:border-brand-cyan/20 transition-colors flex flex-col justify-between h-32">
           <div className="flex justify-between items-center">
-            <span className="text-[10px] font-mono text-slate-500 uppercase">Focus Score</span>
+            <span className="text-[10px] font-sans font-semibold text-slate-500 uppercase">Focus Score</span>
             <Gauge className="w-4 h-4 text-brand-cyan" />
           </div>
           <div>
             <div className="text-2xl font-display font-bold text-white text-brand-cyan">{stats.focusScore}%</div>
-            <p className="text-[9px] text-slate-400 mt-1 uppercase tracking-wider">Density Efficiency</p>
+            <p className="text-[9px] text-slate-400 mt-1 uppercase tracking-wider">Session efficiency</p>
           </div>
         </div>
 
         {/* Productivity Multiplier */}
         <div className="glass-panel p-5 rounded-xl hover:border-brand-lime/20 col-span-2 md:col-span-1 transition-colors flex flex-col justify-between h-32">
           <div className="flex justify-between items-center">
-            <span className="text-[10px] font-mono text-slate-500 uppercase">Success Rate</span>
+            <span className="text-[10px] font-sans font-semibold text-slate-500 uppercase">Success Rate</span>
             <Sparkles className="w-4 h-4 text-brand-lime" />
           </div>
           <div>
             <div className="text-2xl font-display font-bold text-white text-brand-lime">{stats.productivityScore}%</div>
-            <p className="text-[9px] text-slate-400 mt-1 uppercase tracking-wider">Goal Fulfillment</p>
+            <p className="text-[9px] text-slate-400 mt-1 uppercase tracking-wider">Fulfillment</p>
           </div>
         </div>
 
@@ -146,18 +176,18 @@ export default function DashboardOverview({ onNavigateToTab }: DashboardOverview
         {/* Left Side: Real-time scrolling Activity Feed log */}
         <div className="lg:col-span-7 glass-panel rounded-2xl p-6 flex flex-col h-[400px]">
           <div className="flex justify-between items-center pb-4 border-b border-white/5 mb-4 mb-auto">
-            <h3 className="font-display font-bold text-sm tracking-wide text-white uppercase flex items-center space-x-2">
+            <h3 className="font-display font-semibold text-sm tracking-wide text-white uppercase flex items-center space-x-2">
               <span className="w-2 h-2 rounded-full bg-brand-blue animate-pulse" />
-              <span>Grid Collaborative Feed</span>
+              <span>Activity Stream</span>
             </h3>
-            <span className="text-[9px] font-mono text-slate-500 uppercase">Live Updates of Room</span>
+            <span className="text-[9px] font-sans text-slate-500 uppercase font-semibold">Recent Study Activity</span>
           </div>
 
           <div className="flex-1 overflow-y-auto space-y-4 pr-1 mt-2">
             {feedItems.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 text-center">
                 <AlertCircle className="w-7 h-7 text-slate-600 mb-2" />
-                <p className="text-xs text-slate-400 uppercase font-mono">No telemetry in this cycle.</p>
+                <p className="text-xs text-slate-400 uppercase font-sans">No activity logged in this section yet.</p>
               </div>
             ) : (
               feedItems.map((item, idx) => (
@@ -181,11 +211,11 @@ export default function DashboardOverview({ onNavigateToTab }: DashboardOverview
         {/* Right Side: Badges & active challenges view */}
         <div className="lg:col-span-5 glass-panel rounded-2xl p-6 flex flex-col h-[400px]">
           <div className="flex justify-between items-center pb-4 border-b border-white/5 mb-4">
-            <h3 className="font-display font-bold text-sm tracking-wide text-white uppercase flex items-center space-x-2">
+            <h3 className="font-display font-semibold text-sm tracking-wide text-white uppercase flex items-center space-x-2">
               <Trophy className="w-4 h-4 text-brand-lime" />
-              <span>Acreage of Badges</span>
+              <span>Unlocked Badges</span>
             </h3>
-            <span className="text-[9px] font-mono text-slate-500">{achievements.length} Unlocked</span>
+            <span className="text-[9px] font-sans font-semibold text-slate-500">{achievements.length} Unlocked</span>
           </div>
 
           {/* Scrolling achievement items list */}
@@ -194,7 +224,7 @@ export default function DashboardOverview({ onNavigateToTab }: DashboardOverview
             {achievements.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-center h-full">
                 <Trophy className="w-8 h-8 text-slate-700 mb-2" />
-                <p className="text-xs text-slate-400 uppercase font-mono">Collect badges in Focus Sprint Mode.</p>
+                <p className="text-xs text-slate-400 uppercase font-sans">Complete study sessions to earn badges!</p>
               </div>
             ) : (
               achievements.map((item) => (

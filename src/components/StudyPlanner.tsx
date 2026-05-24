@@ -39,7 +39,7 @@ export default function StudyPlanner() {
 
   const handleDeleteSubject = async (id: string) => {
     synth.playTick();
-    if (confirm("Are you sure you want to terminate this subject track? Action is irreversible.")) {
+    if (confirm("Are you sure you want to delete this subject? This action cannot be undone.")) {
       try {
         await deleteSubject(id);
         if (activeSubId === id) {
@@ -85,8 +85,8 @@ export default function StudyPlanner() {
     synth.playTick();
     if (!selectedSub) return;
 
-    await updateSubject(selectedSub.id, selectedSub.tasks || [], subjectNotes);
-    alert("Subject notes consolidated successfully!");
+    await updateSubject(selectedSub.id, selectedSub.notes || "", subjectNotes);
+    alert("Subject notes saved successfully!");
   };
 
   const handleSelectSubject = (id: string, notes: string) => {
@@ -101,12 +101,12 @@ export default function StudyPlanner() {
       {/* Left side: Subjects overview (Cols 4) */}
       <div className="lg:col-span-4 space-y-4 text-left">
         <div className="flex justify-between items-center pb-2 border-b border-white/5">
-          <h3 className="text-xs uppercase tracking-wider font-mono text-slate-400">Your Study Tracks</h3>
+          <h3 className="text-xs uppercase tracking-wider font-mono text-slate-400">Your Subjects</h3>
           <button
             onClick={() => { synth.playTick(); setShowAddForm(!showAddForm); }}
             className="p-1 px-2.5 rounded bg-brand-blue/10 hover:bg-brand-blue/20 text-brand-blue font-mono font-bold text-[10px] uppercase transition-all"
           >
-            {showAddForm ? "CLOSE GATES" : "+ TRACK SUBJECT"}
+            {showAddForm ? "Cancel" : "+ Add Subject"}
           </button>
         </div>
 
@@ -114,22 +114,22 @@ export default function StudyPlanner() {
         {showAddForm && (
           <form onSubmit={handleCreateSubject} className="p-4 rounded-xl bg-white/[0.01] border border-white/5 space-y-3.5">
             <div>
-              <label className="block text-[9px] font-mono text-slate-400 uppercase tracking-widest mb-1">Subject Label</label>
+              <label className="block text-[9px] font-mono text-slate-400 uppercase tracking-widest mb-1">Subject Name</label>
               <input
                 type="text"
                 required
                 value={newSubName}
                 onChange={(e) => setNewSubName(e.target.value)}
                 className="w-full px-3 py-2.5 bg-brand-bg border border-white/10 rounded-xl text-xs text-white focus:border-brand-blue outline-none placeholder:text-slate-600 transition-all"
-                placeholder="e.g. Adv Database Engineering"
+                placeholder="e.g. Mathematics"
               />
             </div>
 
             <div>
-              <label className="block text-[9px] font-mono text-slate-400 uppercase tracking-widest mb-1.5">Color Hue Accent</label>
+              <label className="block text-[9px] font-mono text-slate-400 uppercase tracking-widest mb-1.5">Color</label>
               <div className="flex space-x-2.5">
                 {["#4DA8FF", "#8B5CF6", "#22D3EE", "#A3E635", "#F43F5E"].map((color) => (
-                  <button
+                   <button
                     key={color}
                     type="button"
                     onClick={() => { synth.playTick(); setNewSubColor(color); }}
@@ -146,7 +146,7 @@ export default function StudyPlanner() {
               type="submit"
               className="w-full py-2.5 bg-brand-blue rounded-lg text-[10px] font-bold uppercase tracking-wider text-white hover:opacity-90 transition-all"
             >
-              Add Track Node
+              Add Subject
             </button>
           </form>
         )}
@@ -156,7 +156,7 @@ export default function StudyPlanner() {
           {subjects.length === 0 ? (
             <div className="p-6 rounded-xl border border-dashed border-white/5 text-center text-xs text-slate-500">
               <BookOpen className="w-6 h-6 mx-auto mb-2 text-slate-700" />
-              <p>Create a neon subject track nodes to index your syllabus checklists.</p>
+              <p>Create subjects to keep track of your tasks and study list.</p>
             </div>
           ) : (
             subjects.map((sub) => {
@@ -214,9 +214,9 @@ export default function StudyPlanner() {
         {!selectedSub ? (
           <div className="glass-panel rounded-2xl p-8 text-center py-24 flex flex-col items-center justify-center">
             <Book className="w-10 h-10 text-slate-700 mb-3 animate-float-slow" />
-            <h3 className="font-display font-semibold text-sm text-white">No Track Active</h3>
+            <h3 className="font-display font-semibold text-sm text-white">No Subject Selected</h3>
             <p className="text-xs text-slate-500 mt-1 max-w-sm">
-              Please choose a subject node from the left channel to configure associated syllabus tasks, notes, and goals.
+              Please select a subject from the list to manage tasks and notes.
             </p>
           </div>
         ) : (
@@ -227,9 +227,9 @@ export default function StudyPlanner() {
               <div className="flex justify-between items-center pb-3 border-b border-white/5 mb-4">
                 <div className="flex items-center space-x-2">
                   <CheckSquare className="w-4.5 h-4.5 text-brand-cyan" />
-                  <span className="text-xs font-bold uppercase tracking-wider text-white">Syllabus Check List: {selectedSub.name}</span>
+                  <span className="text-xs font-bold uppercase tracking-wider text-white">Task Checklist: {selectedSub.name}</span>
                 </div>
-                <span className="text-[10px] font-mono text-slate-500">Add checklist micro-tasks</span>
+                <span className="text-[10px] font-mono text-slate-500">Add checklist tasks</span>
               </div>
 
               {/* Task adding line */}
@@ -240,14 +240,14 @@ export default function StudyPlanner() {
                   value={taskText}
                   onChange={(e) => setTaskText(e.target.value)}
                   className="flex-1 px-3 py-2.5 bg-brand-bg border border-white/10 rounded-xl text-xs text-white outline-none focus:border-brand-blue placeholder:text-slate-600 transition-all"
-                  placeholder="Task topic e.g. Traverse recursive AVL balance..."
+                  placeholder="Add a task (e.g., read chapter 1)"
                 />
                 <button
                   type="submit"
                   className="px-4 bg-brand-blue text-xs font-bold text-white rounded-xl hover:opacity-90 transition-all flex items-center space-x-1"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>Insert</span>
+                  <span>Add</span>
                 </button>
               </form>
 
@@ -255,7 +255,7 @@ export default function StudyPlanner() {
               <div className="space-y-2.5 max-h-48 overflow-y-auto pr-1">
                 {!selectedSub.tasks || selectedSub.tasks.length === 0 ? (
                   <div className="text-center py-6 text-slate-600 text-xs">
-                    Your checklist is clean. Insert micro-tasks above to begin tracking.
+                    Your checklist is clean. Add tasks above to start tracking.
                   </div>
                 ) : (
                   selectedSub.tasks.map((task) => (
@@ -283,13 +283,13 @@ export default function StudyPlanner() {
             {/* Markdown/Notion Text Pad */}
             <div className="glass-panel rounded-2xl p-6 text-left">
               <div className="flex justify-between items-center pb-2 border-b border-white/5 mb-4">
-                <h4 className="text-xs font-mono text-slate-400 uppercase tracking-widest">Syllabus Synthesis Notepad</h4>
+                <h4 className="text-xs font-mono text-slate-400 uppercase tracking-widest">Subject Notes</h4>
                 <button
                   onClick={handleSaveNotes}
                   className="px-3.5 py-1.5 bg-brand-purple hover:bg-brand-purple/90 text-white font-mono text-[10px] font-bold uppercase rounded-lg transition-all flex items-center space-x-1.5"
                 >
                   <Save className="w-3.5 h-3.5" />
-                  <span>Consolidate Notes</span>
+                  <span>Save Notes</span>
                 </button>
               </div>
 
@@ -297,7 +297,7 @@ export default function StudyPlanner() {
                 value={subjectNotes}
                 onChange={(e) => setSubjectNotes(e.target.value)}
                 className="w-full h-40 p-4 bg-brand-bg/50 border border-white/5 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-brand-purple placeholder:text-slate-600 transition-all font-mono leading-relaxed"
-                placeholder="Markdown details and notes regarding study goals... Saves to local persistence."
+                placeholder="Write your study notes or lesson summaries here... These will be saved automatically."
               />
             </div>
 

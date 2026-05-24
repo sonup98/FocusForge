@@ -59,7 +59,7 @@ service cloud.firestore {
     // --- Subcollection: Notifications ---
     match /users/{userId}/notifications/{notificationId} {
       allow read: if isOwner(userId);
-      allow create: if isSignedIn(); // Allow other users to send notifications (like friend requests)
+      allow create: if isSignedIn(); // Allow other users to send notifications (like friend requests, reaction alerts)
       allow update, delete: if isOwner(userId);
     }
 
@@ -75,8 +75,7 @@ service cloud.firestore {
         && request.resource.data.status == 'pending';
         
       allow update: if isSignedIn()
-        && (resource.data.user1Id == request.auth.uid || resource.data.user2Id == request.auth.uid)
-        && request.resource.data.status == 'accepted'; // Transition to accept friends
+        && (resource.data.user1Id == request.auth.uid || resource.data.user2Id == request.auth.uid); // Allow updating duo streaks and status
         
       allow delete: if isSignedIn()
         && (resource.data.user1Id == request.auth.uid || resource.data.user2Id == request.auth.uid);
@@ -86,6 +85,16 @@ service cloud.firestore {
     match /live_sessions/{userId} {
       allow read: if isSignedIn();
       allow write: if isOwner(userId);
+    }
+
+    // --- Focus Battles ---
+    match /challenges/{challengeId} {
+      allow read, write: if isSignedIn();
+    }
+
+    // --- Champions History ---
+    match /champions_history/{historyId} {
+      allow read, write: if isSignedIn();
     }
   }
 }

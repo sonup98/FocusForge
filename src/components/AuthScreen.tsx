@@ -126,7 +126,7 @@ export default function AuthScreen({ onBackToLanding }: AuthScreenProps) {
           className="inline-flex items-center space-x-2 text-xs text-slate-400 hover:text-white mb-6 transition-colors font-semibold"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Grid Sector</span>
+          <span>Back to Homepage</span>
         </button>
 
         {/* Auth Shield Box */}
@@ -137,29 +137,29 @@ export default function AuthScreen({ onBackToLanding }: AuthScreenProps) {
               <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-blue to-brand-purple flex items-center justify-center">
                 <Wand2 className="w-4.5 h-4.5 text-white" />
               </div>
-              <span className="font-display font-bold text-lg tracking-tight text-white">FocusForge Auth</span>
+              <span className="font-display font-bold text-lg tracking-tight text-white">FocusForge Sign In</span>
             </div>
 
             {forgotMode ? (
               <>
-                <h2 className="font-display text-xl font-bold text-slate-100">Restore Access Tunnel</h2>
-                <p className="text-xs text-slate-400 mt-1">We will transmit a secured key override reset link.</p>
+                <h2 className="font-display text-xl font-bold text-slate-100">Reset Password</h2>
+                <p className="text-xs text-slate-400 mt-1">We will send you a password reset email.</p>
               </>
             ) : !isLogin && isOnboarding ? (
               <>
-                <h2 className="font-display text-xl font-bold text-brand-cyan uppercase tracking-wide flex items-center justify-center space-x-1.5 justify-center">
+                <h2 className="font-display text-xl font-bold text-brand-cyan uppercase tracking-wide flex items-center justify-center space-x-1.5 justify-center font-sans">
                   <Sparkles className="w-4 h-4" />
-                  <span>Onboarding Profile</span>
+                  <span>Complete Your Profile</span>
                 </h2>
-                <p className="text-xs text-slate-400 mt-1">Configure your focal parameters inside FocusForge.</p>
+                <p className="text-xs text-slate-400 mt-1">Set up your preferences to start studying.</p>
               </>
             ) : (
               <>
                 <h2 className="font-display text-xl font-bold text-slate-100">
-                  {isLogin ? "Unlock Interface Room" : "Register Forge Terminal"}
+                  {isLogin ? "Sign In" : "Create Account"}
                 </h2>
                 <p className="text-xs text-slate-400 mt-1">
-                  {isLogin ? "Deploy your tokens to enter collaborative focus stats." : "Assemble an identity node to compete over hours."}
+                  {isLogin ? "Sign in to study with friends and track progress." : "Create an account to join study rooms and log your hours."}
                 </p>
               </>
             )}
@@ -176,7 +176,7 @@ export default function AuthScreen({ onBackToLanding }: AuthScreenProps) {
           {resetSuccess && (
             <div className="mb-5 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-brand-lime flex items-start space-x-2">
               <Info className="w-4 h-4 text-brand-lime shrink-0 mt-0.5" />
-              <span>An action override/token was delivered. (Simulated success!)</span>
+              <span>A password reset email has been sent! (Simulated success)</span>
             </div>
           )}
 
@@ -184,7 +184,7 @@ export default function AuthScreen({ onBackToLanding }: AuthScreenProps) {
           {forgotMode ? (
             <form onSubmit={handleForgotSubmit} className="space-y-4">
               <div>
-                <label className="block text-[11px] font-mono text-slate-400 uppercase tracking-wider mb-2">Registered Email Address</label>
+                <label className="block text-[11px] font-mono text-slate-400 uppercase tracking-wider mb-2">Your Email Address</label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
                     <Mail className="w-4 h-4" />
@@ -204,7 +204,7 @@ export default function AuthScreen({ onBackToLanding }: AuthScreenProps) {
                 disabled={loading}
                 className="w-full py-3 rounded-xl bg-gradient-to-r from-brand-blue to-brand-purple text-xs font-display font-bold uppercase tracking-wider text-white hover:scale-[1.01] transition-transform shadow-[0_4px_15px_rgba(77,168,255,0.15)] mt-6 disabled:opacity-50"
               >
-                {loading ? "Transmitting..." : "Generate Bypass Tunnel"}
+                {loading ? "Transmitting..." : "Send Reset Link"}
               </button>
 
               <div className="text-center mt-4">
@@ -213,7 +213,7 @@ export default function AuthScreen({ onBackToLanding }: AuthScreenProps) {
                   onClick={() => { synth.playTick(); setForgotMode(false); }}
                   className="text-xs text-brand-blue hover:underline bg-transparent border-none outline-none cursor-pointer"
                 >
-                  Return to normal gate
+                  Return to Sign In
                 </button>
               </div>
             </form>
@@ -270,7 +270,7 @@ export default function AuthScreen({ onBackToLanding }: AuthScreenProps) {
                   onClick={() => { synth.playTick(); setIsOnboarding(false); }}
                   className="flex-1 py-3 border border-white/10 hover:border-white/20 text-xs text-slate-300 rounded-xl transition-all font-semibold"
                 >
-                  Adjust Credentials
+                  Back
                 </button>
 
                 <button
@@ -278,7 +278,7 @@ export default function AuthScreen({ onBackToLanding }: AuthScreenProps) {
                   disabled={loading}
                   className="flex-1 py-3 bg-gradient-to-r from-brand-blue via-brand-cyan to-brand-purple text-xs font-bold uppercase tracking-wider text-white rounded-xl shadow-lg hover:scale-[1.01] transition-transform focus:outline-none disabled:opacity-50"
                 >
-                  {loading ? "Forging Node..." : "Initiate Terminal"}
+                  {loading ? "Creating..." : "Create Account"}
                 </button>
               </div>
             </form>
@@ -288,7 +288,7 @@ export default function AuthScreen({ onBackToLanding }: AuthScreenProps) {
               
               {!isLogin && (
                 <div>
-                  <label className="block text-[10px] font-mono text-slate-400 uppercase tracking-wider mb-2">Display Username</label>
+                  <label className="block text-[10px] font-sans text-slate-400 uppercase tracking-wider mb-2">Username</label>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
                       <User className="w-4 h-4" />
@@ -306,7 +306,7 @@ export default function AuthScreen({ onBackToLanding }: AuthScreenProps) {
               )}
 
               <div>
-                <label className="block text-[10px] font-mono text-slate-400 uppercase tracking-wider mb-2">Cognitive/Email Node</label>
+                <label className="block text-[10px] font-sans text-slate-400 uppercase tracking-wider mb-2">Email Address</label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
                     <Mail className="w-4 h-4" />
@@ -324,14 +324,14 @@ export default function AuthScreen({ onBackToLanding }: AuthScreenProps) {
 
               <div>
                 <div className="flex justify-between items-center mb-2">
-                  <label className="block text-[10px] font-mono text-slate-400 uppercase tracking-wider">Passphrase Node</label>
+                  <label className="block text-[10px] font-sans text-slate-400 uppercase tracking-wider">Password</label>
                   {isLogin && (
                     <button
                       type="button"
                       onClick={() => { synth.playTick(); setForgotMode(true); }}
                       className="text-[10px] text-brand-blue hover:underline bg-transparent border-none cursor-pointer"
                     >
-                      Forgot override key?
+                      Forgot password?
                     </button>
                   )}
                 </div>
@@ -355,7 +355,7 @@ export default function AuthScreen({ onBackToLanding }: AuthScreenProps) {
                 disabled={loading}
                 className="w-full py-3.5 rounded-xl bg-gradient-to-r from-brand-blue to-brand-purple text-xs font-display font-bold uppercase tracking-widest text-white hover:scale-[1.01] transition-transform shadow-[0_4px_20px_rgba(77,168,255,0.2)] mt-6 disabled:opacity-50 font-semibold"
               >
-                {loading ? "Establishing sync..." : isLogin ? "Unlock Workspace" : "Begin Onboarding Calibration"}
+                {loading ? "Signing in..." : isLogin ? "Sign In" : "Continue"}
               </button>
 
               {/* Secure Google authentication node link */}
@@ -364,7 +364,7 @@ export default function AuthScreen({ onBackToLanding }: AuthScreenProps) {
                   <div className="w-full border-t border-white/5"></div>
                 </div>
                 <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-[#0b0c14] px-2 text-slate-500 font-mono text-[9px] tracking-widest">or calibrate via</span>
+                  <span className="bg-[#0b0c14] px-2 text-slate-500 font-sans text-[9px] tracking-widest">or sign in with</span>
                 </div>
               </div>
 
@@ -380,17 +380,17 @@ export default function AuthScreen({ onBackToLanding }: AuthScreenProps) {
                   <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05"/>
                   <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" fill="#EA4335"/>
                 </svg>
-                <span>Google Secure Access Node</span>
+                <span>Sign in with Google</span>
               </button>
 
               <div className="text-center mt-6 pt-4 border-t border-white/5 text-xs text-slate-400">
-                <span>{isLogin ? "New cognitive user?" : "Already hold an encryption profile?"} </span>
+                <span>{isLogin ? "Don't have an account?" : "Already have an account?"} </span>
                 <button
                   type="button"
                   onClick={handleToggleMode}
                   className="font-semibold text-brand-cyan hover:underline bg-transparent border-none cursor-pointer ml-1"
                 >
-                  {isLogin ? "Apply for new Node" : "Access direct Gate"}
+                  {isLogin ? "Create one now" : "Go to Sign In"}
                 </button>
               </div>
 

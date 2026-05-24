@@ -13,7 +13,10 @@ import {
   Notification, 
   LiveSession, 
   ActivityFeedItem, 
-  AISuggestion 
+  AISuggestion,
+  Challenge,
+  ChampionHistory,
+  Reflection
 } from "../types";
 import { synth } from "../utils";
 import { auth, db, googleProvider } from "../firebase";
@@ -96,6 +99,9 @@ interface AppContextType {
   notifications: Notification[];
   liveSessions: LiveSession[];
   feedItems: ActivityFeedItem[];
+  challenges: Challenge[];
+  activeUnlockedBadge: any | null;
+  setActiveUnlockedBadge: (badge: any | null) => void;
   stats: {
     totalHours: number;
     streak: number;
@@ -118,16 +124,32 @@ interface AppContextType {
   updateSubject: (id: string, tasks: any[], notes?: string) => Promise<void>;
   deleteSubject: (id: string) => Promise<void>;
   addGoal: (subject: string, targetMinutes: number, deadline?: string) => Promise<void>;
-  logSession: (subject: string, topic: string, durationSeconds: number, type: 'pomodoro' | 'stopwatch') => Promise<any>;
+  logSession: (
+    subject: string, 
+    topic: string, 
+    durationSeconds: number, 
+    type: 'pomodoro' | 'stopwatch',
+    moodBefore?: 'tired' | 'okay' | 'energetic' | 'distracted' | 'calm',
+    moodAfter?: 'tired' | 'okay' | 'energetic' | 'distracted' | 'calm',
+    reflection?: Reflection
+  ) => Promise<any>;
   
   // Social networks
   sendFriendRequest: (friendId: string) => Promise<void>;
   respondFriendRequest: (friendshipId: string, accept: boolean) => Promise<void>;
   getStrangerUsers: () => Promise<any[]>;
   getLeaderboard: () => Promise<any[]>;
+  sendNudge: (friendId: string, message: string) => Promise<void>;
+  sendReaction: (friendId: string, emoji: string) => Promise<void>;
+  sendComment: (friendId: string, commentText: string) => Promise<void>;
+
+  // Challenges
+  createChallenge: (friendId: string, friendName: string, type: 'hours' | 'problems' | 'chapter' | 'weekly' | 'sprint', targetValue: number, expiresHours: number) => Promise<void>;
+  acceptChallenge: (challengeId: string) => Promise<void>;
+  rejectChallenge: (challengeId: string) => Promise<void>;
   
   // Heartbeats & Polling
-  sendTimerHeartbeat: (subject: string, topic: string, elapsedSeconds: number, isPaused: boolean) => void;
+  sendTimerHeartbeat: (subject: string, topic: string, elapsedSeconds: number, isPaused: boolean, goalDescription?: string) => void;
   stopTimerHeartbeat: () => void;
   dismissNotifications: () => void;
   triggerAISuggestion: () => void;
@@ -152,6 +174,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [liveSessions, setLiveSessions] = useState<LiveSession[]>([]);
   const [feedItems, setFeedItems] = useState<ActivityFeedItem[]>([]);
+  const [challenges, setChallenges] = useState<Challenge[]>([]);
+  const [activeUnlockedBadge, setActiveUnlockedBadge] = useState<any | null>(null);
   const [aiSuggestion, setAiSuggestion] = useState<AISuggestion | null>(null);
   const [aiLoading, setAiLoading] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -356,21 +380,70 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       handleFirestoreError(error, OperationType.LIST, "live_sessions");
     });
 
-    // 8. Dynamic Social Activity Feed matching user and friends
-    const feedUnsub = onSnapshot(collection(db, "live_sessions"), () => {
-      // Build a dynamic local feed for interactive variety using active live users
-      const feeds: ActivityFeedItem[] = [
-        {
-          id: "sys_1",
-          userId: "system",
-          username: "System Node",
-          avatar: "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=150&q=80",
-          type: "streak",
-          detail: "Focus Grid is now fully initialized on Google Firebase Firestore Serverless backend.",
-          timestamp: new Date().toISOString()
-        }
-      ];
-      setFeedItems(feeds);
+    // 8. Focus Battles Challenge Listener
+    const chalQuery1 = query(collection(db, "challenges"), where("creatorId", "==", token));
+    const chalQuery2 = query(collection(db, "challenges"), where("friendId", "==", token));
+
+    let chalList1: Challenge[] = [];
+    let chalList2: Challenge[] = [];
+
+    const handleUpdateChallenges = (pList1: Challenge[], pList2: Challenge[]) => {
+      const merged = [...pList1, ...pList2];
+      const unique = Array.from(new Map(merged.map(item => [item.id, item])).values());
+      setChallenges(unique);
+    };
+
+    const unsubChal1 = onSnapshot(chalQuery1, (snap) => {
+      chalList1 = snap.docs.map(d => ({ id: d.id, ...d.data() })) as Challenge[];
+      handleUpdateChallenges(chalList1, chalList2);
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, "challenges");
+    });
+
+    const unsubChal2 = onSnapshot(chalQuery2, (snap) => {
+      chalList2 = snap.docs.map(d => ({ id: d.id, ...d.data() })) as Challenge[];
+      handleUpdateChallenges(chalList1, chalList2);
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, "challenges");
+    });
+
+    // 9. Dynamic Social Activity Feed matching user and friends
+    const feedUnsub = onSnapshot(collection(db, "live_sessions"), async () => {
+      // Create beautifully populated dynamic activity stream feed items
+      try {
+        const rawSessions: ActivityFeedItem[] = [
+          {
+            id: "sys_1",
+            userId: "system",
+            username: "System Node",
+            avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80",
+            type: "streak",
+            detail: "Focus Grid is synchronized and fully active on Google Firestore.",
+            timestamp: new Date().toISOString()
+          }
+        ];
+
+        // Fetch other users' records for variety
+        const userSnap = await getDocs(collection(db, "users"));
+        const allUsersList = userSnap.docs.map(d => d.data()) as User[];
+
+        // Build some realistic recent achievements and logs dynamically
+        allUsersList.forEach((u, index) => {
+          if (u.id !== token) {
+            rawSessions.push({
+              id: `user_act_${u.id}_${index}`,
+              userId: u.id,
+              username: u.username,
+              avatar: u.avatar,
+              type: "session",
+              detail: `reached level <strong>${u.level}</strong> of studying with <strong>${u.xp} XP</strong> accumulated.`,
+              timestamp: u.lastActive || new Date().toISOString()
+            });
+          }
+        });
+
+        setFeedItems(rawSessions.sort((a,b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()));
+      } catch (err) {}
     }, (error) => {
       handleFirestoreError(error, OperationType.LIST, "live_sessions");
     });
@@ -384,6 +457,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       unsubFriendships1();
       unsubFriendships2();
       unsubLive();
+      unsubChal1();
+      unsubChal2();
       feedUnsub();
     };
   }, [token, user]);
@@ -489,7 +564,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   // Timer Heartbeats published to global live directory
-  const sendTimerHeartbeat = async (subject: string, topic: string, elapsedSeconds: number, isPaused: boolean) => {
+  const sendTimerHeartbeat = async (subject: string, topic: string, elapsedSeconds: number, isPaused: boolean, goalDescription?: string) => {
     if (!token || !user) return;
     try {
       await setDoc(doc(db, "live_sessions", token), {
@@ -501,7 +576,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         startTime: new Date(Date.now() - elapsedSeconds * 1000).toISOString(),
         isPaused,
         accumulatedSeconds: elapsedSeconds,
-        lastHeartbeat: Date.now()
+        lastHeartbeat: Date.now(),
+        goalDescription: goalDescription || ""
       });
     } catch (e) {
       handleFirestoreError(e, OperationType.WRITE, `live_sessions/${token}`);
@@ -517,8 +593,51 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  // Helper helper to award a badge instantly with modal and notification
+  const unlockBadge = async (badgeId: string, title: string, description: string, icon: string) => {
+    if (!token) return;
+    const unlockedBadges = achievements.map(a => a.badgeId);
+    if (unlockedBadges.includes(badgeId)) return;
+
+    const achRef = doc(collection(db, "users", token, "achievements"));
+    const badgeObj = {
+      id: achRef.id,
+      userId: token,
+      badgeId,
+      title,
+      description,
+      icon,
+      unlockedAt: new Date().toISOString()
+    };
+
+    try {
+      await setDoc(achRef, badgeObj);
+      setActiveUnlockedBadge(badgeObj); // Trigger global confetti overlay popup!
+      
+      const notifyRef = doc(collection(db, "users", token, "notifications"));
+      await setDoc(notifyRef, {
+        id: notifyRef.id,
+        userId: token,
+        type: "achievement",
+        content: `🏆 Extraordinary! You unlocked the legendary '${title}' Badge!`,
+        read: false,
+        createdAt: new Date().toISOString()
+      });
+    } catch (e) {
+      console.error("Could not record badge unlock:", e);
+    }
+  };
+
   // Log historic session
-  const logSession = async (subject: string, topic: string, durationSeconds: number, type: 'pomodoro' | 'stopwatch') => {
+  const logSession = async (
+    subject: string, 
+    topic: string, 
+    durationSeconds: number, 
+    type: 'pomodoro' | 'stopwatch',
+    moodBefore?: 'tired' | 'okay' | 'energetic' | 'distracted' | 'calm',
+    moodAfter?: 'tired' | 'okay' | 'energetic' | 'distracted' | 'calm',
+    reflection?: Reflection
+  ) => {
     if (!token || !user) return;
     synth.playAchievement();
     
@@ -526,15 +645,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     // 1. Log Session Log to subcollection
     const docRef = doc(collection(db, "users", token, "sessions"));
-    const newSession = {
+    const finalReflection = reflection || { learned: "Studied deep topics.", wins: "Maintained flow.", struggles: "Fought distraction." };
+    const newSession: StudySession = {
       id: docRef.id,
       userId: token,
       subject,
       topic: topic || "Focus Session",
       duration: durationSeconds,
       type,
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
+      moodBefore: moodBefore || 'okay',
+      moodAfter: moodAfter || 'okay',
+      reflection: finalReflection
     };
+
     try {
       await setDoc(docRef, newSession);
     } catch (e) {
@@ -542,13 +666,129 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
 
     // 2. Grant XP / Leveling algorithm
-    const xpGained = Math.ceil((durationSeconds / 60) * 10) || 5;
-    const nextXp = (user.xp || 0) + xpGained;
+    const xpGained = Math.ceil((durationSeconds / 60) * 10) || 120; // boost study sessions slightly
+    let nextXp = (user.xp || 0) + xpGained;
     const currentLevel = user.level || 1;
-    const nextThreshold = currentLevel * 1000;
+    let nextThreshold = currentLevel * 1000;
     const leveledUp = nextXp >= nextThreshold;
     const newLevel = leveledUp ? currentLevel + 1 : currentLevel;
 
+    // 3. Update Duo accountability streaks on active friendships
+    try {
+      const friendshipsSnap = await getDocs(collection(db, "friendships"));
+      const activeFriendships = friendshipsSnap.docs
+        .map(d => d.data())
+        .filter(f => f.status === "accepted" && (f.user1Id === token || f.user2Id === token));
+
+      for (const fs of activeFriendships) {
+        const isUser1 = fs.user1Id === token;
+        const lastStudyUserSelf = isUser1 ? "lastStudyUser1" : "lastStudyUser2";
+        const lastStudyUserPeer = isUser1 ? "lastStudyUser2" : "lastStudyUser1";
+        
+        const selfStudyStr = new Date().toISOString();
+        const peerStudyStr = fs[lastStudyUserPeer];
+        
+        let newStreak = fs.duoStreak || 1;
+        if (peerStudyStr) {
+          const peerTime = new Date(peerStudyStr).getTime();
+          const hoursSincePeerStudied = (Date.now() - peerTime) / (3600 * 1000);
+          
+          if (hoursSincePeerStudied <= 36) {
+            newStreak = (fs.duoStreak || 0) + 1; // Studied closely together! Duo level up!
+          } else if (hoursSincePeerStudied > 48) {
+            newStreak = 1; // streak reset if peer lapsed
+          }
+        } else {
+          newStreak = 1;
+        }
+
+        await updateDoc(doc(db, "friendships", fs.id), {
+          [lastStudyUserSelf]: selfStudyStr,
+          duoStreak: newStreak
+        });
+
+        // Notify peer of duo synergy!
+        const peerId = isUser1 ? fs.user2Id : fs.user1Id;
+        const notifyRef = doc(collection(db, "users", peerId, "notifications"));
+        await setDoc(notifyRef, {
+          id: notifyRef.id,
+          userId: peerId,
+          type: "friend_accept",
+          content: `⚡ Duo Synergy! Your friend ${user.username} just completed a session! Your Duo Streak is now ${newStreak} days!`,
+          read: false,
+          createdAt: new Date().toISOString()
+        });
+      }
+    } catch (e) {
+      console.error("Duo streak updates failure:", e);
+    }
+
+    // 4. Update Focus Battles
+    try {
+      const addedMinutes = Math.ceil(durationSeconds / 60);
+      const challengesSnap = await getDocs(collection(db, "challenges"));
+      const activeChallenges = challengesSnap.docs
+        .map(d => d.data() as Challenge)
+        .filter(c => c.status === "active" && (c.creatorId === token || c.friendId === token));
+
+      for (const c of activeChallenges) {
+        const isCreator = c.creatorId === token;
+        const newScore = isCreator ? (c.creatorScore + addedMinutes) : (c.friendScore + addedMinutes);
+        const didCreatorWin = isCreator && newScore >= c.targetValue;
+        const didFriendWin = !isCreator && newScore >= c.targetValue;
+
+        let statusUpdate: any = {};
+        if (isCreator) {
+          statusUpdate.creatorScore = newScore;
+          if (didCreatorWin) {
+            statusUpdate.status = "creator_won";
+            nextXp += 150; // extra victory XP!
+          }
+        } else {
+          statusUpdate.friendScore = newScore;
+          if (didFriendWin) {
+            statusUpdate.status = "friend_won";
+            nextXp += 150; // extra victory XP!
+          }
+        }
+
+        await updateDoc(doc(db, "challenges", c.id), statusUpdate);
+
+        // Notify both parties of updates!
+        const peerId = isCreator ? c.friendId : c.creatorId;
+        const peerName = isCreator ? c.friendName : c.creatorName;
+        
+        const peerNotifyRef = doc(collection(db, "users", peerId, "notifications"));
+        await setDoc(peerNotifyRef, {
+          id: peerNotifyRef.id,
+          userId: peerId,
+          type: statusUpdate.status ? "challenge_win" : "challenge_invite",
+          content: statusUpdate.status 
+            ? `👑 FOCUS BATTLE OVER! ${user.username} has claimed victory in your Battle! Score: ${newScore}/${c.targetValue}m`
+            : `📈 Battle Progress! ${user.username} logged a session. Peer Score: ${newScore}m vs Your Score: ${isCreator ? c.friendScore : c.creatorScore}m`,
+          read: false,
+          createdAt: new Date().toISOString()
+        });
+
+        if (statusUpdate.status) {
+          const selfNotifyRef = doc(collection(db, "users", token, "notifications"));
+          await setDoc(selfNotifyRef, {
+            id: selfNotifyRef.id,
+            userId: token,
+            type: "challenge_win",
+            content: `🏆 CHAMPION SLAM! You defeated ${peerName} in the study challenge and won +150 bonus XP!`,
+            read: false,
+            createdAt: new Date().toISOString()
+          });
+          // Unlock focus battle победа ribbon
+          await unlockBadge("battle_winner", "Battle Victor", "Defeat a study accountability partner in an active Focus Battle.", "Trophy");
+        }
+      }
+    } catch (e) {
+      console.error("Focus battle sync failures:", e);
+    }
+
+    // 5. Save final XP / User profile Level indicators
     try {
       await updateDoc(doc(db, "users", token), {
         xp: nextXp,
@@ -559,7 +799,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       handleFirestoreError(e, OperationType.WRITE, `users/${token}`);
     }
 
-    // 3. Keep any active matching goals sync'd
+    // 6. Keep any active matching goals sync'd
     const matchingGoals = goals.filter(g => g.subject.toLowerCase() === subject.toLowerCase() && g.status === 'active');
     for (const g of matchingGoals) {
       const addedMinutes = Math.ceil(durationSeconds / 60);
@@ -576,7 +816,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (isCompleted) {
-        // Build direct user alert doc
         const notifyRef = doc(collection(db, "users", token, "notifications"));
         try {
           await setDoc(notifyRef, {
@@ -587,46 +826,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             read: false,
             createdAt: new Date().toISOString()
           });
+          await unlockBadge("goal_crusher", "Goal Crusher", "Successfully unlock any target goal aligned with a class subject.", "Target");
         } catch (e) {
           handleFirestoreError(e, OperationType.WRITE, `users/${token}/notifications/${notifyRef.id}`);
         }
       }
     }
 
-    // 4. Award milestone achievements
+    // 7. Auto-checking Gamified Achievements triggers
+    await unlockBadge("first_session", "First Study Session", "Plant your very first seed of deep learning on FocusForge.", "Lightbulb");
+    
+    if (user.streak >= 7) {
+      await unlockBadge("streak_7", "7 Day Flame", "Maintain a vertical study flame for 7 consecutive days.", "Flame");
+    }
+
     const totalUserSeconds = sessions.reduce((sum, s) => sum + s.duration, 0) + durationSeconds;
     const totalUserHours = totalUserSeconds / 3600;
-    const unlockedBadges = achievements.map(a => a.badgeId);
-
-    if (totalUserHours >= 10 && !unlockedBadges.includes("deep_focus_10")) {
-      const achRef = doc(collection(db, "users", token, "achievements"));
-      try {
-        await setDoc(achRef, {
-          id: achRef.id,
-          userId: token,
-          badgeId: "deep_focus_10",
-          title: "10 Hour Deep Focus",
-          description: "Amass a total of 10 solid logical hours of focused study.",
-          icon: "ShieldCheck",
-          unlockedAt: new Date().toISOString()
-        });
-      } catch (e) {
-        handleFirestoreError(e, OperationType.WRITE, `users/${token}/achievements/${achRef.id}`);
-      }
-
-      const notifyRef = doc(collection(db, "users", token, "notifications"));
-      try {
-        await setDoc(notifyRef, {
-          id: notifyRef.id,
-          userId: token,
-          type: "achievement",
-          content: "🏆 Legendary! You unlocked the '10 Hour Deep Focus' Badge!",
-          read: false,
-          createdAt: new Date().toISOString()
-        });
-      } catch (e) {
-        handleFirestoreError(e, OperationType.WRITE, `users/${token}/notifications/${notifyRef.id}`);
-      }
+    if (totalUserHours >= 10) {
+      await unlockBadge("deep_focus_10", "10 Hour Deep Focus", "Amass a total of 10 solid hours of focused scholarly research.", "ShieldCheck");
+    }
+    if (totalUserHours >= 50) {
+      await unlockBadge("deep_focus_50", "Focus Monk (50 Hours)", "Revered study status containing 50 hours inside the study room.", "Activity");
+    }
+    if ((sessions.length + 1) >= 100) {
+      await unlockBadge("sessions_100", "100 Sessions Mastery", "Log 100 distinct Pomodoro or stopwatch segments.", "Trophy");
+    }
+    if (durationSeconds >= 7200) {
+       await unlockBadge("marathon", "Marathoner Focus", "Complete a single tireless continuous study session exceeding 2 hours.", "Clock");
     }
 
     return { session: newSession, status: "saved", xpGained, leveledUp };
@@ -753,6 +979,130 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const sendNudge = async (friendId: string, message: string) => {
+    if (!token || !user) return;
+    synth.playTick();
+    const notifyRef = doc(collection(db, "users", friendId, "notifications"));
+    try {
+      await setDoc(notifyRef, {
+        id: notifyRef.id,
+        userId: friendId,
+        type: "nudge",
+        content: `🔔 Nudge alert! ${user.username} says: "${message || 'Come study with me now!'}"`,
+        read: false,
+        createdAt: new Date().toISOString()
+      });
+    } catch (e) {
+      console.error("Nudge failed:", e);
+    }
+  };
+
+  const sendReaction = async (friendId: string, emoji: string) => {
+    if (!token || !user) return;
+    synth.playTick();
+    const notifyRef = doc(collection(db, "users", friendId, "notifications"));
+    try {
+      await setDoc(notifyRef, {
+        id: notifyRef.id,
+        userId: friendId,
+        type: "comment",
+        content: `⚡ Reaction! ${user.username} reacted ${emoji} to your study focus!`,
+        read: false,
+        createdAt: new Date().toISOString()
+      });
+    } catch (e) {
+      console.error("Reaction failed:", e);
+    }
+  };
+
+  const sendComment = async (friendId: string, commentText: string) => {
+    if (!token || !user) return;
+    synth.playTick();
+    const notifyRef = doc(collection(db, "users", friendId, "notifications"));
+    try {
+      await setDoc(notifyRef, {
+        id: notifyRef.id,
+        userId: friendId,
+        type: "comment",
+        content: `💬 Chat support! ${user.username} comments: "${commentText}"`,
+        read: false,
+        createdAt: new Date().toISOString()
+      });
+    } catch (e) {
+      console.error("Comment failed:", e);
+    }
+  };
+
+  const createChallenge = async (friendId: string, friendName: string, type: 'hours' | 'problems' | 'chapter' | 'weekly' | 'sprint', targetValue: number, expiresHours: number) => {
+    if (!token || !user) return;
+    synth.playTick();
+    const docRef = doc(collection(db, "challenges"));
+    const newChallenge: Challenge = {
+      id: docRef.id,
+      creatorId: token,
+      friendId,
+      creatorName: user.username,
+      friendName,
+      type,
+      status: "pending",
+      creatorScore: 0,
+      friendScore: 0,
+      targetValue,
+      expiresAt: new Date(Date.now() + expiresHours * 3600 * 1000).toISOString(),
+      createdAt: new Date().toISOString()
+    };
+    try {
+      await setDoc(docRef, newChallenge);
+      
+      const notifyRef = doc(collection(db, "users", friendId, "notifications"));
+      await setDoc(notifyRef, {
+        id: notifyRef.id,
+        userId: friendId,
+        type: "challenge_invite",
+        content: `🗡️ FOCUS BATTLE! ${user.username} challenged you to a '${type}' focus race! (Target: ${targetValue}). Dare to accept?`,
+        read: false,
+        createdAt: new Date().toISOString()
+      });
+    } catch (e) {
+      console.error("Challenge creation failed:", e);
+    }
+  };
+
+  const acceptChallenge = async (challengeId: string) => {
+    if (!token || !user) return;
+    synth.playStart();
+    try {
+      await updateDoc(doc(db, "challenges", challengeId), { status: "active" });
+      
+      const cSnap = await getDoc(doc(db, "challenges", challengeId));
+      if (cSnap.exists()) {
+        const cData = cSnap.data() as Challenge;
+        const peerId = cData.creatorId;
+        
+        const notifyRef = doc(collection(db, "users", peerId, "notifications"));
+        await setDoc(notifyRef, {
+          id: notifyRef.id,
+          userId: peerId,
+          type: "challenge_invite",
+          content: `⚔️ Armor Up! ${user.username} accepted your Focus Battle challenge! It is time to study!`,
+          read: false,
+          createdAt: new Date().toISOString()
+        });
+      }
+    } catch (e) {
+      console.error("Challenge accept failed:", e);
+    }
+  };
+
+  const rejectChallenge = async (challengeId: string) => {
+    synth.playPause();
+    try {
+      await deleteDoc(doc(db, "challenges", challengeId));
+    } catch (e) {
+      console.error("Challenge reject failed:", e);
+    }
+  };
+
   const dismissNotifications = async () => {
     if (!token) return;
     try {
@@ -801,6 +1151,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         notifications,
         liveSessions,
         feedItems,
+        challenges,
+        activeUnlockedBadge,
+        setActiveUnlockedBadge,
         stats,
         aiSuggestion,
         aiLoading,
@@ -818,6 +1171,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         respondFriendRequest,
         getStrangerUsers,
         getLeaderboard,
+        sendNudge,
+        sendReaction,
+        sendComment,
+        createChallenge,
+        acceptChallenge,
+        rejectChallenge,
         sendTimerHeartbeat,
         stopTimerHeartbeat,
         dismissNotifications,

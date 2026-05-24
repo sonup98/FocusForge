@@ -15,6 +15,7 @@ import SocialPanel from "./components/SocialPanel";
 import StudyPlanner from "./components/StudyPlanner";
 import AIPanel from "./components/AIPanel";
 import SpotifyPlayer from "./components/SpotifyPlayer";
+import AchievementUnlockModal from "./components/AchievementUnlockModal";
 
 import {
   LayoutDashboard,
@@ -31,7 +32,7 @@ import {
 import { synth } from "./utils";
 
 function WorkspaceController() {
-  const { user, isLoading } = useApp();
+  const { user, isLoading, activeUnlockedBadge, setActiveUnlockedBadge } = useApp();
   
   // Outer router: 'landing' | 'auth' | 'workspace'
   const [outerRoute, setOuterRoute] = useState<'landing' | 'auth'>('landing');
@@ -43,7 +44,7 @@ function WorkspaceController() {
     return (
       <div className="min-h-screen bg-brand-bg flex flex-col items-center justify-center space-y-4">
         <div className="w-12 h-12 rounded-full border-4 border-brand-blue/20 border-t-brand-blue animate-spin" />
-        <span className="font-mono text-xs text-slate-500 uppercase tracking-widest">BOOTING UP FOCUS SYSTEM...</span>
+        <span className="font-mono text-xs text-slate-500 uppercase tracking-widest">BOOTING UP...</span>
       </div>
     );
   }
@@ -95,14 +96,20 @@ function WorkspaceController() {
   const navTabs = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "timer", label: "Focus Timer", icon: Timer },
-    { id: "planner", label: "Syllabus Track", icon: BookOpen },
-    { id: "social", label: "Co-workers", icon: Users },
+    { id: "planner", label: "Subjects", icon: BookOpen },
+    { id: "social", label: "Friends Study", icon: Users },
     { id: "ai", label: "AI Insights", icon: Brain },
     { id: "spotify", label: "Lofi Player", icon: Music },
   ];
 
   return (
     <div className="min-h-screen bg-brand-bg text-slate-100 flex flex-col relative overflow-hidden">
+      {/* Celebrate achievement badge unlocks */}
+      <AchievementUnlockModal
+        badge={activeUnlockedBadge}
+        onClose={() => setActiveUnlockedBadge(null)}
+      />
+
       {/* Immersive Glowing Orbs in Background */}
       <div className="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] bg-[#4DA8FF]/15 rounded-full blur-[130px] animate-float-slow pointer-events-none z-0" />
       <div className="absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] bg-[#8B5CF6]/15 rounded-full blur-[130px] animate-float-medium pointer-events-none z-0" />
@@ -114,7 +121,7 @@ function WorkspaceController() {
         
         {/* Left Side Static sidebar dock (desktop only) */}
         <aside className="hidden md:block w-52 shrink-0 text-left pr-4 border-r border-white/5 space-y-2">
-          <div className="text-[9px] font-mono text-slate-500 uppercase tracking-widest pl-3.5 mb-4">WORKSPACE GRID</div>
+          <div className="text-[9px] font-mono text-slate-500 uppercase tracking-widest pl-3.5 mb-4">STUDY MENU</div>
           
           {navTabs.map((tab) => {
             const Icon = tab.icon;

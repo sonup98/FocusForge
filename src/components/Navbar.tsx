@@ -53,7 +53,7 @@ export default function Navbar({ currentTab, onTabChange }: NavbarProps) {
         {/* Streak element with glowing fire icon */}
         <div className="flex items-center space-x-2 bg-rose-500/10 border border-rose-500/15 rounded-lg px-2.5 py-1 text-rose-400 font-semibold text-xs select-none shadow-[0_0_15px_rgba(244,63,94,0.05)]">
           <Flame className="w-4 h-4 fill-rose-500 animate-pulse text-rose-500" />
-          <span>{user.streak} DAY MULTIPLIER</span>
+          <span>{user.streak} DAY STREAK</span>
         </div>
 
         {/* User level indicators */}
@@ -92,15 +92,15 @@ export default function Navbar({ currentTab, onTabChange }: NavbarProps) {
           {showNotifications && (
             <div className="absolute right-0 mt-2.5 w-80 glass-panel-glow rounded-xl p-4 shadow-2xl z-50 animate-float-medium max-h-[350px] overflow-y-auto">
               <div className="flex justify-between items-center pb-2.5 border-b border-white/5 mb-3">
-                <span className="text-xs font-semibold text-white uppercase tracking-wider">Alerts Log ({notifications.length})</span>
+                <span className="text-xs font-semibold text-white uppercase tracking-wider">Notifications ({notifications.length})</span>
                 {unreadNotifications.length > 0 && (
-                  <span className="text-[10px] font-mono bg-brand-cyan/10 text-brand-cyan px-2 py-0.5 rounded-full">New Alerts</span>
+                  <span className="text-[10px] font-sans bg-brand-cyan/10 text-brand-cyan px-2 py-0.5 rounded-full">New</span>
                 )}
               </div>
 
               {notifications.length === 0 ? (
                 <div className="text-center py-6">
-                  <p className="text-xs text-slate-500">Your visual alert queue is clear.</p>
+                  <p className="text-xs text-slate-500">You have no new notifications.</p>
                 </div>
               ) : (
                 <div className="space-y-2.5">
@@ -139,7 +139,7 @@ export default function Navbar({ currentTab, onTabChange }: NavbarProps) {
           />
           <div className="hidden lg:block text-left">
             <p className="text-xs font-semibold text-white leading-tight">{user.username}</p>
-            <p className="text-[9px] text-slate-500 font-mono uppercase">COGNITIVE LEVEL {user.level}</p>
+            <p className="text-[9px] text-slate-500 font-mono uppercase">LEVEL {user.level}</p>
           </div>
 
           {/* Quick logout node */}
@@ -147,7 +147,7 @@ export default function Navbar({ currentTab, onTabChange }: NavbarProps) {
             onClick={handleLogout}
             id="panel_logout_btn"
             className="w-8 h-8 rounded-lg flex items-center justify-center bg-white/[0.02] border border-white/5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 hover:border-rose-500/20 transition-all ml-1.5"
-            title="Disconnect Terminal"
+            title="Sign Out"
           >
             <LogOut className="w-4 h-4" />
           </button>

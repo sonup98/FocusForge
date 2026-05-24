@@ -13,7 +13,8 @@
         "level": { "type": "integer" },
         "streak": { "type": "integer" },
         "lastActive": { "type": "string", "format": "date-time" },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "createdAt": { "type": "string", "format": "date-time" },
+        "monthlyChampionCount": { "type": "integer" }
       },
       "required": ["id", "username", "email", "avatar", "xp", "level", "streak", "lastActive", "createdAt"]
     },
@@ -60,7 +61,17 @@
         "topic": { "type": "string" },
         "duration": { "type": "integer" },
         "type": { "type": "string", "enum": ["pomodoro", "stopwatch"] },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "createdAt": { "type": "string", "format": "date-time" },
+        "moodBefore": { "type": "string" },
+        "moodAfter": { "type": "string" },
+        "reflection": {
+          "type": "object",
+          "properties": {
+            "learned": { "type": "string" },
+            "wins": { "type": "string" },
+            "struggles": { "type": "string" }
+          }
+        }
       },
       "required": ["id", "userId", "subject", "topic", "duration", "type", "createdAt"]
     },
@@ -73,9 +84,46 @@
         "user1Id": { "type": "string" },
         "user2Id": { "type": "string" },
         "status": { "type": "string", "enum": ["pending", "accepted"] },
-        "actionUserId": { "type": "string" }
+        "actionUserId": { "type": "string" },
+        "duoStreak": { "type": "integer" },
+        "lastStudyUser1": { "type": "string", "format": "date-time" },
+        "lastStudyUser2": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "user1Id", "user2Id", "status", "actionUserId"]
+    },
+    "Challenge": {
+      "title": "Focus Battle Challenge",
+      "description": "A competitive study battle between research partners.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "creatorId": { "type": "string" },
+        "friendId": { "type": "string" },
+        "creatorName": { "type": "string" },
+        "friendName": { "type": "string" },
+        "type": { "type": "string", "enum": ["hours", "problems", "chapter", "weekly", "sprint"] },
+        "status": { "type": "string", "enum": ["pending", "active", "creator_won", "friend_won", "draw"] },
+        "creatorScore": { "type": "integer" },
+        "friendScore": { "type": "integer" },
+        "targetValue": { "type": "integer" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "creatorId", "friendId", "creatorName", "friendName", "type", "status", "creatorScore", "friendScore", "targetValue", "expiresAt", "createdAt"]
+    },
+    "ChampionHistory": {
+      "title": "Monthly Champion Crown",
+      "description": "Historic record of the monthly leading focus champion.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "month": { "type": "string" },
+        "winnerId": { "type": "string" },
+        "winnerName": { "type": "string" },
+        "winnerAvatar": { "type": "string" },
+        "totalHours": { "type": "number" }
+      },
+      "required": ["id", "month", "winnerId", "winnerName", "winnerAvatar", "totalHours"]
     },
     "Achievement": {
       "title": "Achievement",
@@ -99,7 +147,7 @@
       "properties": {
         "id": { "type": "string" },
         "userId": { "type": "string" },
-        "type": { "type": "string", "enum": ["friend_req", "friend_accept", "goal_reached", "achievement"] },
+        "type": { "type": "string", "enum": ["friend_req", "friend_accept", "goal_reached", "achievement", "challenge_invite", "challenge_win", "nudge", "comment"] },
         "content": { "type": "string" },
         "read": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" }
@@ -119,7 +167,8 @@
         "startTime": { "type": "string", "format": "date-time" },
         "isPaused": { "type": "boolean" },
         "accumulatedSeconds": { "type": "integer" },
-        "lastHeartbeat": { "type": "integer" }
+        "lastHeartbeat": { "type": "integer" },
+        "goalDescription": { "type": "string" }
       },
       "required": ["userId", "username", "avatar", "subject", "topic", "startTime", "isPaused", "accumulatedSeconds", "lastHeartbeat"]
     }
@@ -144,6 +193,14 @@
     "friendships/{friendshipId}": {
       "schema": "Friendship",
       "description": "Social connectivity mappings."
+    },
+    "challenges/{challengeId}": {
+      "schema": "Challenge",
+      "description": " competitive focus battles."
+    },
+    "champions_history/{historyId}": {
+      "schema": "ChampionHistory",
+      "description": "Rolling archives of monthly champions."
     },
     "users/{userId}/achievements/{achievementId}": {
       "schema": "Achievement",

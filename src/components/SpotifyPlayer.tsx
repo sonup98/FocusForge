@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Play, Pause, SkipForward, SkipBack, Music, Volume2 } from "lucide-react";
 import { synth } from "../utils";
 
@@ -18,12 +18,18 @@ export default function SpotifyPlayer() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [activeTrackIdx, setActiveTrackIdx] = useState(0);
   const [volume, setVolume] = useState(50);
-  const [elapsed, setElapsed] = useState(24);
+  const [elapsed, setElapsed] = useState(0);
+
+  // Audio refs for real browser ambient track synthesis
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const mainGainRef = useRef<GainNode | null>(null);
+  const activeSourcesRef = useRef<any[]>([]);
+  const intervalsRef = useRef<any[]>([]);
 
   const playlist: Track[] = [
     {
       title: "Vaporwave Nebula Drift (Deep Focus)",
-      artist: "FocusForge AI Collective",
+      artist: "FocusForge Ambient Collective",
       duration: "4:20",
       cover: "https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&w=120&q=80"
     },
@@ -43,15 +49,217 @@ export default function SpotifyPlayer() {
 
   const currentTrack = playlist[activeTrackIdx];
 
+  const stopSynthAudio = () => {
+    // Clear recurring beat schedulers
+    intervalsRef.current.forEach((interval) => clearInterval(interval));
+    intervalsRef.current = [];
+
+    // Stop and disconnect real-time sound nodes
+    activeSourcesRef.current.forEach((src) => {
+      try {
+        src.stop();
+      } catch (err) {}
+      try {
+        src.disconnect();
+      } catch (err) {}
+    });
+    activeSourcesRef.current = [];
+
+    if (mainGainRef.current) {
+      try {
+        mainGainRef.current.disconnect();
+      } catch (err) {}
+      mainGainRef.current = null;
+    }
+  };
+
+  const startSynthAudio = () => {
+    try {
+      if (!audioCtxRef.current) {
+        audioCtxRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
+      }
+      const ctx = audioCtxRef.current;
+      if (ctx.state === "suspended") {
+        ctx.resume();
+      }
+
+      // Safeguard stop previous channels
+      stopSynthAudio();
+
+      // Setup main gain node matching sliders
+      const mainGain = ctx.createGain();
+      mainGain.gain.setValueAtTime((volume / 100) * 0.35, ctx.currentTime);
+      mainGain.connect(ctx.destination);
+      mainGainRef.current = mainGain;
+
+      if (activeTrackIdx === 0) {
+        // Track 1: Deep cosmic low-pass synthesizer pad chords
+        const bases = [110, 165, 220, 275];
+        const lowpass = ctx.createBiquadFilter();
+        lowpass.type = "lowpass";
+        lowpass.frequency.setValueAtTime(350, ctx.currentTime);
+        lowpass.connect(mainGain);
+
+        bases.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          osc.type = idx % 2 === 0 ? "triangle" : "sawtooth";
+          osc.frequency.setValueAtTime(freq, ctx.currentTime);
+          
+          // Slight detune for cozy chorus effect
+          osc.detune.setValueAtTime((Math.random() * 2 - 1) * 8, ctx.currentTime);
+
+          const oscGain = ctx.createGain();
+          oscGain.gain.setValueAtTime(0.08 / bases.length, ctx.currentTime);
+
+          osc.connect(oscGain);
+          oscGain.connect(lowpass);
+          osc.start();
+          activeSourcesRef.current.push(osc);
+        });
+
+      } else if (activeTrackIdx === 1) {
+        // Track 2: Cozy rain simulation + gentle raindrops chimes
+        const bufferSize = 2 * ctx.sampleRate;
+        const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const output = noiseBuffer.getChannelData(0);
+        let lastOut = 0.0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          output[i] = (lastOut + (0.02 * white)) / 1.02;
+          lastOut = output[i];
+          output[i] *= 4.5;
+        }
+
+        const rainSource = ctx.createBufferSource();
+        rainSource.buffer = noiseBuffer;
+        rainSource.loop = true;
+
+        const lowpass = ctx.createBiquadFilter();
+        lowpass.type = "lowpass";
+        lowpass.frequency.setValueAtTime(650, ctx.currentTime);
+
+        const rainGain = ctx.createGain();
+        rainGain.gain.setValueAtTime(0.12, ctx.currentTime);
+
+        rainSource.connect(lowpass);
+        lowpass.connect(rainGain);
+        rainGain.connect(mainGain);
+        rainSource.start();
+        activeSourcesRef.current.push(rainSource);
+
+        // Random raindrop plucks
+        const scales = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25];
+        const rainInterval = setInterval(() => {
+          if (!audioCtxRef.current || audioCtxRef.current.state === "suspended") return;
+          if (Math.random() > 0.45) {
+            const pluck = ctx.createOscillator();
+            pluck.type = "sine";
+            const pitch = scales[Math.floor(Math.random() * scales.length)];
+            pluck.frequency.setValueAtTime(pitch, ctx.currentTime);
+
+            const pluckGain = ctx.createGain();
+            pluckGain.gain.setValueAtTime(0.04, ctx.currentTime);
+            pluckGain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
+
+            const delay = ctx.createDelay();
+            delay.delayTime.setValueAtTime(0.15, ctx.currentTime);
+            const feedback = ctx.createGain();
+            feedback.gain.setValueAtTime(0.25, ctx.currentTime);
+
+            pluck.connect(pluckGain);
+            pluckGain.connect(mainGain);
+
+            pluckGain.connect(delay);
+            delay.connect(feedback);
+            feedback.connect(mainGain);
+            feedback.connect(delay); // Echo feedback
+
+            pluck.start();
+            pluck.stop(ctx.currentTime + 0.4);
+          }
+        }, 320);
+
+        intervalsRef.current.push(rainInterval);
+
+      } else if (activeTrackIdx === 2) {
+        // Track 3: Minimalist pentatonic coding melody generator
+        const notes = [220.00, 261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33];
+        const pattern = [0, 2, 3, 5, 4, 3, 2, 7, 5, 6, 3, 2, 1, 0];
+        let step = 0;
+
+        const codeInterval = setInterval(() => {
+          if (!audioCtxRef.current || audioCtxRef.current.state === "suspended") return;
+          
+          const pluck = ctx.createOscillator();
+          pluck.type = "triangle";
+          const pitch = notes[pattern[step % pattern.length]];
+          pluck.frequency.setValueAtTime(pitch, ctx.currentTime);
+
+          const octaveSub = ctx.createOscillator();
+          octaveSub.type = "sine";
+          octaveSub.frequency.setValueAtTime(pitch / 2, ctx.currentTime);
+
+          const pluckGain = ctx.createGain();
+          pluckGain.gain.setValueAtTime(0.08, ctx.currentTime);
+          pluckGain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.5);
+
+          const delay = ctx.createDelay();
+          delay.delayTime.setValueAtTime(0.25, ctx.currentTime);
+          const feedback = ctx.createGain();
+          feedback.gain.setValueAtTime(0.3, ctx.currentTime);
+
+          pluck.connect(pluckGain);
+          octaveSub.connect(pluckGain);
+          pluckGain.connect(mainGain);
+
+          pluckGain.connect(delay);
+          delay.connect(feedback);
+          feedback.connect(mainGain);
+          feedback.connect(delay);
+
+          pluck.start();
+          octaveSub.start();
+          pluck.stop(ctx.currentTime + 0.55);
+          octaveSub.stop(ctx.currentTime + 0.55);
+
+          step++;
+        }, 480);
+
+        intervalsRef.current.push(codeInterval);
+      }
+    } catch (err) {}
+  };
+
   useEffect(() => {
     let ticker: any;
     if (isPlaying) {
       ticker = setInterval(() => {
         setElapsed((e) => (e >= 250 ? 0 : e + 1));
       }, 1000);
+      startSynthAudio();
+    } else {
+      stopSynthAudio();
     }
-    return () => clearInterval(ticker);
-  }, [isPlaying]);
+    return () => {
+      clearInterval(ticker);
+      stopSynthAudio();
+    };
+  }, [isPlaying, activeTrackIdx]);
+
+  useEffect(() => {
+    if (mainGainRef.current && audioCtxRef.current) {
+      try {
+        mainGainRef.current.gain.setValueAtTime((volume / 100) * 0.35, audioCtxRef.current.currentTime);
+      } catch (e) {}
+    }
+  }, [volume]);
+
+  // Clean shutdown on component destroy
+  useEffect(() => {
+    return () => {
+      stopSynthAudio();
+    };
+  }, []);
 
   const handleToggle = () => {
     synth.playTick();
@@ -90,11 +298,11 @@ export default function SpotifyPlayer() {
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 bg-brand-purple/10 blur-[50px] pointer-events-none" />
 
         <div className="flex justify-between items-center w-full mb-4">
-          <span className="text-[9px] font-mono tracking-widest text-brand-purple uppercase flex items-center space-x-1.5">
+          <span className="text-[9px] font-mono tracking-widest text-[#8B5CF6] uppercase flex items-center space-x-1.5">
             <Music className="w-3.5 h-3.5" />
-            <span>CRUCIBLE SPINS</span>
+            <span>Ambient Focus Music</span>
           </span>
-          <span className="text-[9px] font-mono text-slate-500">SYNC: STANDALONE</span>
+          <span className="text-[9px] font-mono text-slate-500">Offline Music</span>
         </div>
 
         {/* Track Cover artwork */}
