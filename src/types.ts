@@ -148,3 +148,80 @@ export interface AISuggestion {
   scheduleAdvice: string;
   motivationalQuote: string;
 }
+
+// Life Growth & Health trackers
+export interface DailyLifeMetrics {
+  id: string; // YYYY-MM-DD
+  sleepTime?: string; // bedtime, e.g. "23:05"
+  wakeTime?: string; // wake, e.g. "07:15"
+  sleepDuration?: number; // total raw hours, e.g. 8.2
+  sleepQuality?: number; // 1-5 rating
+  wakeEnergy?: number; // 1-5 rating
+  sleepScore?: number; // calculated score 0-100
+
+  dietAteBreakfast?: boolean;
+  dietFruits?: boolean;
+  dietVegetables?: boolean;
+  dietProtein?: boolean;
+  dietWaterIntakeMl?: number; // current logged ml
+  dietAvoidedJunk?: boolean;
+  dietAvoidedSugar?: boolean;
+  dietScore?: number; // 0-100
+
+  hydrationGoalMl?: number; // default e.g. 3000
+  hydrationLoggedMl?: number;
+  hydrationStreak?: number;
+
+  moodMorning?: 'tired' | 'okay' | 'energetic' | 'distracted' | 'calm';
+  moodEvening?: 'tired' | 'okay' | 'energetic' | 'distracted' | 'calm';
+  dailyEnergy?: 'very_low' | 'low' | 'average' | 'good' | 'excellent';
+
+  habitsCompleted?: string[]; // array of completed habit ids: ['reading', 'exercise', 'drinking_water', 'journaling']
+
+  workoutMinutes?: number;
+  workoutType?: string; // e.g. "Gym", "Running", "Yoga"
+  workoutStreak?: number;
+
+  stepsCount?: number;
+  stepsGoal?: number;
+
+  screenTimeSocial?: number; // in mins
+  screenTimeEnt?: number; // in mins
+  screenTimeProd?: number; // in mins
+  screenTimeScore?: number; // 0-100
+
+  reflectionWentWell?: string;
+  reflectionDidNotGoWell?: string;
+  reflectionLearned?: string;
+  reflectionImproveTomorrow?: string;
+
+  biggestWin?: string;
+  createdAt?: string;
+}
+
+export interface PetState {
+  type: 'cat' | 'dog' | 'owl' | 'fox' | 'panda';
+  name: string;
+  level: number;
+  xp: number;
+  happiness: number; // 0-100
+  lastInteracted?: string; // ISO
+}
+
+export interface TeamGroup {
+  id: string;
+  name: string;
+  description: string;
+  memberCount: number;
+  sharedGoal: string;
+}
+
+export interface DailyQuest {
+  id: string;
+  text: string;
+  type: 'study' | 'water' | 'steps' | 'workout' | 'reading';
+  targetValue: number;
+  currentValue: number;
+  completed: boolean;
+  xpReward: number;
+}

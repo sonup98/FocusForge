@@ -16,7 +16,11 @@ import {
   AISuggestion,
   Challenge,
   ChampionHistory,
-  Reflection
+  Reflection,
+  DailyLifeMetrics,
+  PetState,
+  TeamGroup,
+  DailyQuest
 } from "../types";
 import { synth } from "../utils";
 import { auth, db, googleProvider } from "../firebase";
@@ -187,6 +191,17 @@ interface AppContextType {
     duration: number;
     type: 'pomodoro' | 'stopwatch';
   } | null>>;
+
+  // New Life OS Features
+  dailyMetrics: DailyLifeMetrics[];
+  saveDailyMetric: (dateStr: string, data: Partial<DailyLifeMetrics>) => Promise<void>;
+  adoptPet: (type: 'cat' | 'dog' | 'owl' | 'fox' | 'panda', name: string) => Promise<void>;
+  interactWithPet: () => Promise<void>;
+  joinGroup: (groupName: string) => Promise<void>;
+  leaveGroup: (groupName: string) => Promise<void>;
+  updateAccountability: (name: string) => Promise<void>;
+  sendEncouragement: (friendId: string, message: string) => Promise<void>;
+  askAICoach: (userMessage: string) => Promise<string>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -214,6 +229,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [aiLoading, setAiLoading] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
+  // Life OS Daily Trackers State
+  const [dailyMetrics, setDailyMetrics] = useState<DailyLifeMetrics[]>([]);
+
   // Focus Statistics Dashboard Cache logic
   const [stats, setStats] = useState({
     totalHours: 0,
@@ -221,6 +239,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     goalsCount: 0,
     focusScore: 70,
     productivityScore: 65,
+    xp: 150,
+    totalHoursFloat: 0,
   });
 
   // Keep track of optional temp-registration username
@@ -383,6 +403,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       handleFirestoreError(error, OperationType.LIST, `users/${token}/notifications`);
     });
 
+    // 5.5 Daily Metrics Listener
+    const metricsQuery = collection(db, "users", token, "daily_metrics");
+    const unsubMetrics = onSnapshot(metricsQuery, (snap) => {
+      const items = snap.docs.map(d => ({ id: d.id, ...d.data() })) as DailyLifeMetrics[];
+      setDailyMetrics(items.sort((a,b) => b.id.localeCompare(a.id)));
+    }, (error) => {
+      handleFirestoreError(error, OperationType.LIST, `users/${token}/daily_metrics`);
+    });
+
     // 6. Friendships Listeners (Fetch friend links where user1Id == current, or user2Id == current)
     const fQuery1 = query(collection(db, "friendships"), where("user1Id", "==", token));
     const fQuery2 = query(collection(db, "friendships"), where("user2Id", "==", token));
@@ -524,6 +553,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       unsubSessions();
       unsubAchievements();
       unsubNotifications();
+      unsubMetrics();
       unsubFriendships1();
       unsubFriendships2();
       unsubLive();
@@ -1311,6 +1341,217 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }, 1000);
   };
 
+  // Life OS Tracker Helpers
+  const saveDailyMetric = async (dateStr: string, data: Partial<DailyLifeMetrics>) => {
+    if (!token) return;
+    try {
+      const metricRef = doc(db, "users", token, "daily_metrics", dateStr);
+      const docSnap = await getDoc(metricRef);
+      if (docSnap.exists()) {
+        const existing = docSnap.data() as DailyLifeMetrics;
+        const merged = { ...existing, ...data };
+        
+        // Recalculate metrics score
+        if (typeof merged.sleepQuality === 'number' && typeof merged.sleepDuration === 'number') {
+          merged.sleepScore = Math.min(100, Math.round(merged.sleepDuration * 10 + merged.sleepQuality * 4));
+        }
+        
+        let checkCount = 0;
+        if (merged.dietAteBreakfast) checkCount++;
+        if (merged.dietFruits) checkCount++;
+        if (merged.dietVegetables) checkCount++;
+        if (merged.dietProtein) checkCount++;
+        if (merged.dietAvoidedJunk) checkCount++;
+        if (merged.dietAvoidedSugar) checkCount++;
+        merged.dietScore = Math.round((checkCount / 6) * 100);
+        
+        if (typeof merged.screenTimeSocial === 'number' && typeof merged.screenTimeEnt === 'number' && typeof merged.screenTimeProd === 'number') {
+          const totalUnproductive = merged.screenTimeSocial + merged.screenTimeEnt;
+          merged.screenTimeScore = Math.max(0, 100 - Math.round(totalUnproductive * 0.4) + Math.min(20, Math.round(merged.screenTimeProd * 0.1)));
+        }
+        
+        await updateDoc(metricRef, merged);
+      } else {
+        const defaults: DailyLifeMetrics = {
+          id: dateStr,
+          createdAt: new Date().toISOString(),
+          sleepTime: "23:00",
+          wakeTime: "07:00",
+          sleepDuration: 7.5,
+          sleepQuality: 4,
+          wakeEnergy: 4,
+          sleepScore: 80,
+          dietAteBreakfast: true,
+          dietFruits: true,
+          dietVegetables: false,
+          dietProtein: true,
+          dietWaterIntakeMl: 1000,
+          dietAvoidedJunk: true,
+          dietAvoidedSugar: false,
+          dietScore: 50,
+          hydrationGoalMl: 3000,
+          hydrationLoggedMl: 500,
+          hydrationStreak: 1,
+          moodMorning: 'okay',
+          moodEvening: 'okay',
+          dailyEnergy: 'good',
+          habitsCompleted: [],
+          workoutMinutes: 0,
+          workoutType: 'Walking',
+          workoutStreak: 0,
+          stepsCount: 0,
+          stepsGoal: 10000,
+          screenTimeSocial: 0,
+          screenTimeEnt: 0,
+          screenTimeProd: 0,
+          screenTimeScore: 100,
+          reflectionWentWell: '',
+          reflectionDidNotGoWell: '',
+          reflectionLearned: '',
+          reflectionImproveTomorrow: '',
+          biggestWin: '',
+          ...data
+        };
+        await setDoc(metricRef, defaults);
+      }
+      
+      // Award nice gamified XP on health checks
+      if (user) {
+        await updateDoc(doc(db, "users", token), {
+          xp: (user.xp || 0) + 15,
+          level: Math.floor(((user.xp || 0) + 15) / 1000) + 1,
+          lastActive: new Date().toISOString()
+        });
+      }
+    } catch (e) {
+      handleFirestoreError(e, OperationType.WRITE, `users/${token}/daily_metrics/${dateStr}`);
+    }
+  };
+
+  const adoptPet = async (type: 'cat' | 'dog' | 'owl' | 'fox' | 'panda', name: string) => {
+    if (!token) return;
+    try {
+      const pet: PetState = {
+        type,
+        name,
+        level: 1,
+        xp: 0,
+        happiness: 100,
+        lastInteracted: new Date().toISOString()
+      };
+      await updateDoc(doc(db, "users", token), {
+        pet
+      });
+    } catch (e) {
+      handleFirestoreError(e, OperationType.UPDATE, `users/${token}`);
+    }
+  };
+
+  const interactWithPet = async () => {
+    if (!token || !user) return;
+    try {
+      const curPet = (user as any).pet as PetState;
+      if (!curPet) return;
+      
+      const newXp = curPet.xp + 20;
+      const updatedPet: PetState = {
+        ...curPet,
+        xp: newXp,
+        happiness: Math.min(100, curPet.happiness + 15),
+        level: Math.floor(newXp / 100) + 1,
+        lastInteracted: new Date().toISOString()
+      };
+      
+      await updateDoc(doc(db, "users", token), {
+        pet: updatedPet
+      });
+      synth.playTick();
+    } catch (e) {
+      handleFirestoreError(e, OperationType.UPDATE, `users/${token}`);
+    }
+  };
+
+  const joinGroup = async (groupName: string) => {
+    if (!token || !user) return;
+    try {
+      const currentGroups = (user as any).groups || [];
+      if (!currentGroups.includes(groupName)) {
+        await updateDoc(doc(db, "users", token), {
+          groups: [...currentGroups, groupName]
+        });
+      }
+    } catch (e) {
+      handleFirestoreError(e, OperationType.UPDATE, `users/${token}`);
+    }
+  };
+
+  const leaveGroup = async (groupName: string) => {
+    if (!token || !user) return;
+    try {
+      const currentGroups = (user as any).groups || [];
+      await updateDoc(doc(db, "users", token), {
+        groups: currentGroups.filter((g: string) => g !== groupName)
+      });
+    } catch (e) {
+      handleFirestoreError(e, OperationType.UPDATE, `users/${token}`);
+    }
+  };
+
+  const updateAccountability = async (name: string) => {
+    if (!token) return;
+    try {
+      await updateDoc(doc(db, "users", token), {
+        accountabilityPartner: {
+          name,
+          status: 'active',
+          streak: 1,
+          lastActiveCheck: new Date().toISOString()
+        }
+      });
+    } catch (e) {
+      handleFirestoreError(e, OperationType.UPDATE, `users/${token}`);
+    }
+  };
+
+  const sendEncouragement = async (friendId: string, message: string) => {
+    if (!token || !user) return;
+    try {
+      const notifyRef = doc(collection(db, "users", friendId, "notifications"));
+      await setDoc(notifyRef, {
+        id: notifyRef.id,
+        userId: friendId,
+        type: 'system',
+        content: `Your accountability partner ${user.username} sent you some encouragement: "${message}" 🔥`,
+        read: false,
+        createdAt: new Date().toISOString()
+      });
+      synth.playAchievement();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const askAICoach = async (userMessage: string): Promise<string> => {
+    if (!token) return "Not authenticated.";
+    try {
+      const response = await fetch("/api/gemini/coach", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({ message: userMessage, stats, dailyMetrics, user })
+      });
+      if (response.ok) {
+        const data = await response.json();
+        return data.advice;
+      }
+      return "The AI Coach is processing. Try again soon.";
+    } catch (e) {
+      return "AI Coach is currently sleeping to maintain energy schedules.";
+    }
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -1376,6 +1617,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setTimerIsReflectionOpen,
         timerPendingSession,
         setTimerPendingSession,
+        // New Life OS Features
+        dailyMetrics,
+        saveDailyMetric,
+        adoptPet,
+        interactWithPet,
+        joinGroup,
+        leaveGroup,
+        updateAccountability,
+        sendEncouragement,
+        askAICoach,
       }}
     >
       {children}

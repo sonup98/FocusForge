@@ -15,6 +15,7 @@ import SocialPanel from "./components/SocialPanel";
 import StudyPlanner from "./components/StudyPlanner";
 import AIPanel from "./components/AIPanel";
 import SpotifyPlayer from "./components/SpotifyPlayer";
+import LifeOSPanel from "./components/LifeOSPanel";
 import AchievementUnlockModal from "./components/AchievementUnlockModal";
 
 import {
@@ -27,7 +28,8 @@ import {
   LogIn,
   Flame,
   Zap,
-  Info
+  Info,
+  Heart
 } from "lucide-react";
 import { synth } from "./utils";
 
@@ -88,6 +90,8 @@ function WorkspaceController() {
         return <AIPanel />;
       case "spotify":
         return <SpotifyPlayer />;
+      case "life_os":
+        return <LifeOSPanel />;
       default:
         return <DashboardOverview onNavigateToTab={(tab) => setCurrentTab(tab)} />;
     }
@@ -97,6 +101,7 @@ function WorkspaceController() {
     { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "timer", label: "Focus Timer", icon: Timer },
     { id: "planner", label: "Subjects", icon: BookOpen },
+    { id: "life_os", label: "Growth OS", icon: Heart },
     { id: "social", label: "Friends Study", icon: Users },
     { id: "ai", label: "AI Insights", icon: Brain },
     { id: "spotify", label: "Lofi Player", icon: Music },

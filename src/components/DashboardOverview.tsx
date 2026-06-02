@@ -36,16 +36,22 @@ export default function DashboardOverview({ onNavigateToTab }: DashboardOverview
   };
   const standings = [
     selfRow,
-    ...activeFriends.map(f => ({
-      id: f.id,
-      username: f.username,
-      avatar: f.avatar,
-      level: f.level,
-      streak: f.streak,
-      xp: f.xp,
-      totalHours: f.totalHours || 0,
-      isSelf: false
-    }))
+    ...activeFriends.map(f => {
+      // Calculate active study hours dynamically from XP if not explicitly present on the document
+      const friendXp = f.xp || 150;
+      const estimatedHours = f.totalHours || Math.round((friendXp / 60) * 10) / 10 || 2.5;
+      
+      return {
+        id: f.id,
+        username: f.username,
+        avatar: f.avatar,
+        level: f.level,
+        streak: f.streak || 1,
+        xp: friendXp,
+        totalHours: estimatedHours,
+        isSelf: false
+      };
+    })
   ].sort((a, b) => b.totalHours - a.totalHours);
 
   return (
