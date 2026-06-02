@@ -297,9 +297,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => unsubscribe();
   }, [tempUsername]);
 
+  const userRef = useRef<User | null>(null);
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
   // Firebase real-time subscription listeners
   useEffect(() => {
-    if (!token || !user) return;
+    if (!token) return;
+
+    // 0. User Profile Real-time Listener
+    const unsubUser = onSnapshot(doc(db, "users", token), (snap) => {
+      if (snap.exists()) {
+        const uData = snap.data() as User;
+        setUser(uData);
+      }
+    }, (error) => {
+      handleFirestoreError(error, OperationType.GET, `users/${token}`);
+    });
 
     // 1. Subjects Listener
     const subQuery = collection(db, "users", token, "subjects");
@@ -329,12 +344,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const totalSeconds = items.reduce((acc, s) => acc + s.duration, 0);
       const totalHours = Number((totalSeconds / 3600).toFixed(1));
       const activeGoalsCount = goals.filter(g => g.status === 'active').length;
-      const focusScore = Math.min(100, Math.max(50, 70 + (user?.streak || 1) * 2 + items.length));
+      const currentStreak = userRef.current?.streak || 1;
+      const focusScore = Math.min(100, Math.max(50, 70 + currentStreak * 2 + items.length));
       const productivityScore = Math.min(100, Math.max(45, 65 + Math.floor(totalHours * 1.5)));
       
       setStats({
         totalHours,
-        streak: user?.streak || 1,
+        streak: currentStreak,
         goalsCount: activeGoalsCount,
         focusScore,
         productivityScore,
@@ -402,6 +418,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           streak: peerData.streak,
           xp: peerData.xp,
           level: peerData.level,
+          totalHours: typeof peerData.totalHours === 'number' ? peerData.totalHours : Number((peerData.xp / 1000).toFixed(1)),
           status: f.status,
           sentByMe: f.actionUserId === token,
         };
@@ -501,6 +518,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
 
     return () => {
+      unsubUser();
       unsubSubjects();
       unsubGoals();
       unsubSessions();
@@ -513,7 +531,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       unsubChal2();
       feedUnsub();
     };
-  }, [token, user]);
+  }, [token]);
 
   // Auth Operations
   const login = async (email: string, password: string) => {
@@ -940,9 +958,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     // 5. Save final XP / User profile Level indicators
     try {
+      const sessSnap = await getDocs(collection(db, "users", token, "sessions"));
+      const totalSecsCombined = sessSnap.docs.reduce((acc, d) => acc + (d.data().duration || 0), 0) + durationSeconds;
+      const exactTotalHours = Number((totalSecsCombined / 3600).toFixed(1));
+
       await updateDoc(doc(db, "users", token), {
         xp: nextXp,
         level: newLevel,
+        totalHours: exactTotalHours,
         lastActive: new Date().toISOString()
       });
     } catch (e) {
@@ -1120,7 +1143,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         level: u.level,
         streak: u.streak,
         xp: u.xp,
-        totalHours: Number((u.xp / 1000).toFixed(1))
+        totalHours: typeof (u as any).totalHours === 'number' ? (u as any).totalHours : Number((u.xp / 1000).toFixed(1))
       }));
       return list.sort((a, b) => b.xp - a.xp);
     } catch (e) {

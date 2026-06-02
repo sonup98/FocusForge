@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from "react";
+import React, { useState } from "react";
 import { useApp } from "./AppContext";
-import { Flame, Clock, Target, Gauge, Sparkles, Trophy, Zap, AlertCircle } from "lucide-react";
+import { Flame, Clock, Target, Gauge, Sparkles, Trophy, Zap, AlertCircle, Users } from "lucide-react";
 import { formatHours, synth } from "../utils";
 
 interface DashboardOverviewProps {
@@ -13,7 +13,8 @@ interface DashboardOverviewProps {
 }
 
 export default function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
-  const { user, stats, liveSessions, feedItems, achievements, goals } = useApp();
+  const { user, stats, liveSessions, feedItems, achievements, goals, friendships } = useApp();
+  const [rightPanelTab, setRightPanelTab] = useState<'friends' | 'badges'>('friends');
 
   const handleQuickTabSelect = (tab: string) => {
     synth.playTick();
@@ -21,6 +22,31 @@ export default function DashboardOverview({ onNavigateToTab }: DashboardOverview
   };
 
   const activeGoals = goals.filter((g) => g.status === "active");
+
+  const activeFriends = friendships.filter(f => f.status === 'accepted');
+  const selfRow = {
+    id: user?.id || 'self',
+    username: user?.username || 'You',
+    avatar: user?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
+    level: user?.level || 1,
+    streak: stats.streak || 1,
+    xp: stats.xp || 150,
+    totalHours: stats.totalHours || 0,
+    isSelf: true
+  };
+  const standings = [
+    selfRow,
+    ...activeFriends.map(f => ({
+      id: f.id,
+      username: f.username,
+      avatar: f.avatar,
+      level: f.level,
+      streak: f.streak,
+      xp: f.xp,
+      totalHours: f.totalHours || 0,
+      isSelf: false
+    }))
+  ].sort((a, b) => b.totalHours - a.totalHours);
 
   return (
     <div className="space-y-6">
@@ -210,49 +236,133 @@ export default function DashboardOverview({ onNavigateToTab }: DashboardOverview
 
         {/* Right Side: Badges & active challenges view */}
         <div className="lg:col-span-5 glass-panel rounded-2xl p-6 flex flex-col h-[400px]">
-          <div className="flex justify-between items-center pb-4 border-b border-white/5 mb-4">
-            <h3 className="font-display font-semibold text-sm tracking-wide text-white uppercase flex items-center space-x-2">
-              <Trophy className="w-4 h-4 text-brand-lime" />
-              <span>Unlocked Badges</span>
-            </h3>
-            <span className="text-[9px] font-sans font-semibold text-slate-500">{achievements.length} Unlocked</span>
+          <div className="flex justify-between items-center pb-3 border-b border-white/5 mb-4 shrink-0">
+            <div className="flex space-x-1.5 p-0.5 bg-brand-bg/60 rounded-xl border border-white/5">
+              <button
+                onClick={() => { synth.playTick(); setRightPanelTab('friends'); }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold font-sans tracking-wide transition-all uppercase flex items-center space-x-1 ${
+                  rightPanelTab === 'friends'
+                    ? 'bg-brand-blue text-white shadow-lg'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>Friends</span>
+              </button>
+              <button
+                onClick={() => { synth.playTick(); setRightPanelTab('badges'); }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold font-sans tracking-wide transition-all uppercase flex items-center space-x-1 ${
+                  rightPanelTab === 'badges'
+                    ? 'bg-brand-blue text-white shadow-lg'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Trophy className="w-3.5 h-3.5" />
+                <span>Badges</span>
+              </button>
+            </div>
+            <span className="text-[9px] font-mono font-bold text-slate-500 uppercase tracking-wider">
+              {rightPanelTab === 'friends' ? `${standings.length} Ranked` : `${achievements.length} Earned`}
+            </span>
           </div>
 
-          {/* Scrolling achievement items list */}
-          <div className="flex-1 overflow-y-auto space-y-3.5 pr-1">
-            
-            {achievements.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 text-center h-full">
-                <Trophy className="w-8 h-8 text-slate-700 mb-2" />
-                <p className="text-xs text-slate-400 uppercase font-sans">Complete study sessions to earn badges!</p>
+          {/* Tab content switcher container */}
+          <div className="flex-1 overflow-y-auto min-h-0">
+            {rightPanelTab === 'friends' ? (
+              <div className="space-y-3.5 pr-0.5">
+                {standings.length <= 1 ? (
+                  <div className="flex flex-col items-center justify-center py-12 text-center h-full">
+                    <Users className="w-8 h-8 text-slate-700 mb-2" />
+                    <p className="text-xs text-slate-400 uppercase font-sans">No study partners added yet.</p>
+                    <button
+                      onClick={() => handleQuickTabSelect("friends")}
+                      className="mt-3 px-4 py-1.5 bg-brand-blue/20 hover:bg-brand-blue/35 text-brand-blue border border-brand-blue/30 text-[10px] font-bold uppercase rounded-lg transition-all"
+                    >
+                      Find friends
+                    </button>
+                  </div>
+                ) : (
+                  standings.map((person, index) => {
+                    const rankMedals = ["🥇", "🥈", "🥉"];
+                    return (
+                      <div
+                        key={person.id}
+                        className={`flex items-center justify-between p-3 rounded-xl border transition-all ${
+                          person.isSelf
+                            ? "bg-brand-blue/10 border-brand-blue/30 shadow-[0_0_15px_rgba(77,168,255,0.05)]"
+                            : "bg-white/[0.015] border-white/5 hover:border-white/10"
+                        }`}
+                      >
+                        <div className="flex items-center space-x-3.5">
+                          {/* Rank Badge */}
+                          <span className="w-5 font-mono text-xs font-bold text-slate-400 text-center shrink-0">
+                            {index < 3 ? rankMedals[index] : `#${index + 1}`}
+                          </span>
+
+                          <div className="relative shrink-0">
+                            <img src={person.avatar} alt={person.username} className="w-8 h-8 rounded-full border border-white/10 object-cover" />
+                            {person.isSelf && (
+                              <span className="absolute -top-1 -right-1 bg-brand-cyan text-slate-950 font-sans font-bold text-[8px] px-1 rounded-full border border-slate-900">
+                                YOU
+                              </span>
+                            )}
+                          </div>
+                          
+                          <div className="text-left min-w-0">
+                            <div className="text-xs font-semibold text-white truncate max-w-[124px] flex items-center space-x-1">
+                              <span>{person.username}</span>
+                            </div>
+                            <div className="text-[10px]/none text-slate-400 font-sans mt-1">
+                              Level {person.level} • {person.streak}d streak
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          <div className="text-xs font-mono font-bold text-white">{person.totalHours} hrs</div>
+                          <div className="text-[9px] text-[#A699CC] font-mono mt-0.5">{person.xp} XP</div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             ) : (
-              achievements.map((item) => (
-                <div key={item.id} className="flex items-center space-x-3.5 p-3 rounded-xl bg-white/[0.01] border border-white/5">
-                  <div className="w-10 h-10 rounded-xl bg-brand-purple/10 flex items-center justify-center shrink-0 border border-brand-purple/15">
-                    <Trophy className="w-5 h-5 text-brand-purple" />
+              <div className="space-y-3.5 pr-0.5">
+                {achievements.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-12 text-center h-full">
+                    <Trophy className="w-8 h-8 text-slate-700 mb-2" />
+                    <p className="text-xs text-slate-400 uppercase font-sans">Complete study sessions to earn badges!</p>
                   </div>
-                  <div className="flex-1 min-w-0 text-left">
-                    <div className="flex justify-between items-center">
-                      <h4 className="text-xs font-semibold text-white truncate">{item.title}</h4>
-                      <span className="text-[8px] font-mono bg-brand-purple/10 text-brand-purple px-1.5 py-0.5 rounded">EARNED</span>
+                ) : (
+                  achievements.map((item) => (
+                    <div key={item.id} className="flex items-center space-x-3.5 p-3 rounded-xl bg-white/[0.01] border border-white/5">
+                      <div className="w-10 h-10 rounded-xl bg-brand-purple/10 flex items-center justify-center shrink-0 border border-brand-purple/15">
+                        <Trophy className="w-5 h-5 text-brand-purple" />
+                      </div>
+                      <div className="flex-1 min-w-0 text-left">
+                        <div className="flex justify-between items-center">
+                          <h4 className="text-xs font-semibold text-white truncate">{item.title}</h4>
+                          <span className="text-[8px] font-mono bg-brand-purple/10 text-brand-purple px-1.5 py-0.5 rounded">EARNED</span>
+                        </div>
+                        <p className="text-[10px] text-slate-400 mt-0.5 leading-tight">{item.description}</p>
+                      </div>
                     </div>
-                    <p className="text-[10px] text-slate-400 mt-0.5 leading-tight">{item.description}</p>
-                  </div>
-                </div>
-              ))
-            )}
+                  ))
+                )}
 
-            {/* Simulated locked achievement showing what to challenge next */}
-            {achievements.length < 3 && (
-              <div className="flex items-center space-x-3.5 p-3 rounded-xl bg-white/[0.005] border border-dashed border-white/5 opacity-50 select-none">
-                <div className="w-10 h-10 rounded-xl bg-slate-900 border border-white/5 flex items-center justify-center shrink-0">
-                  <Zap className="w-5 h-5 text-slate-600" />
-                </div>
-                <div className="flex-1 text-left">
-                  <h4 className="text-xs font-semibold text-slate-500">Marathoner Focus</h4>
-                  <p className="text-[10px] text-slate-600 mt-0.5 leading-tight">Log a single continuous focus session exceeding 1 hour.</p>
-                </div>
+                {/* Simulated locked achievement showing what to challenge next */}
+                {achievements.length < 3 && (
+                  <div className="flex items-center space-x-3.5 p-3 rounded-xl bg-white/[0.005] border border-dashed border-white/5 opacity-50 select-none">
+                    <div className="w-10 h-10 rounded-xl bg-slate-900 border border-white/5 flex items-center justify-center shrink-0">
+                      <Zap className="w-5 h-5 text-slate-600" />
+                    </div>
+                    <div className="flex-1 text-left">
+                      <h4 className="text-xs font-semibold text-slate-500">Marathoner Focus</h4>
+                      <p className="text-[10px] text-slate-600 mt-0.5 leading-tight">Log a single continuous focus session exceeding 1 hour.</p>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
