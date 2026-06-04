@@ -29,7 +29,8 @@ import {
   Flame,
   Zap,
   Info,
-  Heart
+  Heart,
+  User
 } from "lucide-react";
 import { synth } from "./utils";
 
@@ -92,6 +93,8 @@ function WorkspaceController() {
         return <SpotifyPlayer />;
       case "life_os":
         return <LifeOSPanel />;
+      case "profile":
+        return <AnalyticsPanel />;
       default:
         return <DashboardOverview onNavigateToTab={(tab) => setCurrentTab(tab)} />;
     }
@@ -105,6 +108,7 @@ function WorkspaceController() {
     { id: "social", label: "Friends Study", icon: Users },
     { id: "ai", label: "AI Insights", icon: Brain },
     { id: "spotify", label: "Lofi Player", icon: Music },
+    { id: "profile", label: "My Profile", icon: User },
   ];
 
   return (

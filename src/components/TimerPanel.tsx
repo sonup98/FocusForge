@@ -168,7 +168,7 @@ export default function TimerPanel() {
     setElapsedSeconds(0);
   };
 
-  const handleManualStopWatchLog = () => {
+  const handleSaveSession = () => {
     synth.playTick();
     if (elapsedSeconds < 10) {
       alert("Study sprint too short. Study for at least 10 seconds to generate focus logs!");
@@ -176,13 +176,13 @@ export default function TimerPanel() {
     }
     setIsRunning(false);
     const loggedSubject = selectedSubject || "General Study";
-    const loggedTopic = topicName || "Manual Focus Log";
+    const loggedTopic = topicName || (timerType === 'pomodoro' ? "Pomodoro Session" : "Manual Focus Log");
 
     setPendingSession({
       subject: loggedSubject,
       topic: loggedTopic,
       duration: elapsedSeconds,
-      type: 'stopwatch'
+      type: timerType
     });
     setIsReflectionOpen(true);
   };
@@ -427,18 +427,22 @@ export default function TimerPanel() {
             {isRunning ? <Pause className="w-6 h-6 fill-white text-white" /> : <Play className="w-6 h-6 fill-white text-white ml-1" />}
           </button>
 
-          {timerType === 'stopwatch' ? (
-            <button
-              onClick={handleManualStopWatchLog}
-              className="px-4 h-11 rounded-full border border-brand-purple/20 bg-brand-purple/10 text-xs font-semibold text-white hover:bg-brand-purple/20 transition-all flex items-center space-x-2 shadow-[0_0_15px_rgba(139,92,246,0.15)]"
-              disabled={elapsedSeconds === 0}
-            >
-              <CheckCircle className="w-4 h-4" />
-              <span>Save Session</span>
-            </button>
-          ) : (
-            <div className="w-11 h-11" /> // Spacer matching stopwatch size
-          )}
+          <button
+            onClick={handleSaveSession}
+            id="timer_save_session_btn"
+            className={`px-4 h-11 rounded-full border text-xs font-semibold text-white transition-all flex items-center space-x-2 shadow-lg ${
+              elapsedSeconds < 10
+                ? "border-white/5 bg-white/[0.01] text-slate-500 cursor-not-allowed opacity-50"
+                : timerType === 'pomodoro'
+                  ? "border-brand-blue/20 bg-brand-blue/10 hover:bg-brand-blue/20 shadow-brand-blue/5"
+                  : "border-brand-purple/20 bg-brand-purple/10 hover:bg-brand-purple/20 shadow-brand-purple/5"
+            }`}
+            disabled={elapsedSeconds < 10}
+            title={elapsedSeconds < 10 ? "Study for at least 10 seconds to save intermediate progress" : "Save active study progress"}
+          >
+            <CheckCircle className="w-4 h-4" />
+            <span>{timerType === 'pomodoro' ? 'Save Part' : 'Save Session'}</span>
+          </button>
 
         </div>
 
