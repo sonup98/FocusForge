@@ -171,6 +171,51 @@
         "goalDescription": { "type": "string" }
       },
       "required": ["userId", "username", "avatar", "subject", "topic", "startTime", "isPaused", "accumulatedSeconds", "lastHeartbeat"]
+    },
+    "DailyLifeMetrics": {
+      "title": "Daily Life Metrics",
+      "description": "Daily metrics for habits, sleep, diet, hydration, mood, workouts, and screen time.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "sleepTime": { "type": "string" },
+        "wakeTime": { "type": "string" },
+        "sleepDuration": { "type": "number" },
+        "sleepQuality": { "type": "integer" },
+        "wakeEnergy": { "type": "integer" },
+        "sleepScore": { "type": "integer" },
+        "dietAteBreakfast": { "type": "boolean" },
+        "dietFruits": { "type": "boolean" },
+        "dietVegetables": { "type": "boolean" },
+        "dietProtein": { "type": "boolean" },
+        "dietWaterIntakeMl": { "type": "integer" },
+        "dietAvoidedJunk": { "type": "boolean" },
+        "dietAvoidedSugar": { "type": "boolean" },
+        "dietScore": { "type": "integer" },
+        "hydrationGoalMl": { "type": "integer" },
+        "hydrationLoggedMl": { "type": "integer" },
+        "hydrationStreak": { "type": "integer" },
+        "moodMorning": { "type": "string", "enum": ["tired", "okay", "energetic", "distracted", "calm"] },
+        "moodEvening": { "type": "string", "enum": ["tired", "okay", "energetic", "distracted", "calm"] },
+        "dailyEnergy": { "type": "string", "enum": ["very_low", "low", "average", "good", "excellent"] },
+        "habitsCompleted": { "type": "array" },
+        "workoutMinutes": { "type": "integer" },
+        "workoutType": { "type": "string" },
+        "workoutStreak": { "type": "integer" },
+        "stepsCount": { "type": "integer" },
+        "stepsGoal": { "type": "integer" },
+        "screenTimeSocial": { "type": "integer" },
+        "screenTimeEnt": { "type": "integer" },
+        "screenTimeProd": { "type": "integer" },
+        "screenTimeScore": { "type": "integer" },
+        "reflectionWentWell": { "type": "string" },
+        "reflectionDidNotGoWell": { "type": "string" },
+        "reflectionLearned": { "type": "string" },
+        "reflectionImproveTomorrow": { "type": "string" },
+        "biggestWin": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "createdAt"]
     }
   },
   "firestore": {
@@ -213,6 +258,10 @@
     "live_sessions/{userId}": {
       "schema": "LiveSession",
       "description": "Extremely fast real-time focus heartbeat sync."
+    },
+    "users/{userId}/daily_metrics/{metricId}": {
+      "schema": "DailyLifeMetrics",
+      "description": "Daily life logs profiling energy, mood, habit checks, and routines."
     }
   }
 }

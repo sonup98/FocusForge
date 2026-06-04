@@ -50,6 +50,11 @@ service cloud.firestore {
       allow read, write: if isOwner(userId);
     }
 
+    // --- Subcollection: Daily Metrics ---
+    match /users/{userId}/daily_metrics/{metricId} {
+      allow read, write: if isOwner(userId);
+    }
+
     // --- Subcollection: Achievements ---
     match /users/{userId}/achievements/{achievementId} {
       allow read: if isSignedIn(); // Friends can see achievements
