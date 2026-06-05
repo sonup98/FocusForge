@@ -87,21 +87,21 @@ export default function LifeOSPanel() {
   // Current day metrics helper
   const activeMetric = dailyMetrics.find(m => m.id === selectedDate) || {
     id: selectedDate,
-    sleepDuration: 8.0,
-    sleepQuality: 4,
-    wakeEnergy: 4,
-    sleepScore: 84,
-    dietAteBreakfast: true,
-    dietFruits: true,
+    sleepDuration: 0,
+    sleepQuality: 0,
+    wakeEnergy: 0,
+    sleepScore: 0,
+    dietAteBreakfast: false,
+    dietFruits: false,
     dietVegetables: false,
-    dietProtein: true,
-    dietWaterIntakeMl: 1200,
-    dietAvoidedJunk: true,
+    dietProtein: false,
+    dietWaterIntakeMl: 0,
+    dietAvoidedJunk: false,
     dietAvoidedSugar: false,
-    dietScore: 66,
+    dietScore: 0,
     hydrationGoalMl: 3000,
-    hydrationLoggedMl: 1000,
-    hydrationStreak: 1,
+    hydrationLoggedMl: 0,
+    hydrationStreak: 0,
     moodMorning: 'okay' as any,
     moodEvening: 'okay' as any,
     dailyEnergy: 'good' as any,
@@ -111,10 +111,10 @@ export default function LifeOSPanel() {
     workoutStreak: 0,
     stepsCount: 0,
     stepsGoal: 10000,
-    screenTimeSocial: 30,
-    screenTimeEnt: 45,
-    screenTimeProd: 120,
-    screenTimeScore: 80,
+    screenTimeSocial: 0,
+    screenTimeEnt: 0,
+    screenTimeProd: 0,
+    screenTimeScore: 100,
     reflectionWentWell: "",
     reflectionDidNotGoWell: "",
     reflectionLearned: "",
@@ -139,8 +139,8 @@ export default function LifeOSPanel() {
   // Hydration state increment
   const handleQuickAddWater = async (amount: number) => {
     synth.playTick();
-    const nextVal = (activeMetric.dietWaterIntakeMl || 0) + amount;
-    const streak = nextVal >= (activeMetric.hydrationGoalMl || 3000) ? (activeMetric.hydrationStreak || 1) + 1 : (activeMetric.hydrationStreak || 1);
+    const nextVal = (activeMetric.dietWaterIntakeMl ?? 0) + amount;
+    const streak = nextVal >= (activeMetric.hydrationGoalMl || 3000) ? (activeMetric.hydrationStreak ?? 0) + 1 : (activeMetric.hydrationStreak ?? 0);
     await saveDailyMetric(selectedDate, {
       dietWaterIntakeMl: nextVal,
       hydrationLoggedMl: nextVal,
@@ -161,9 +161,9 @@ export default function LifeOSPanel() {
   };
 
   // Screening Time loggers
-  const [socialMin, setSocialMin] = useState<number>(activeMetric.screenTimeSocial || 30);
-  const [entMin, setEntMin] = useState<number>(activeMetric.screenTimeEnt || 45);
-  const [prodMin, setProdMin] = useState<number>(activeMetric.screenTimeProd || 120);
+  const [socialMin, setSocialMin] = useState<number>(activeMetric.screenTimeSocial ?? 0);
+  const [entMin, setEntMin] = useState<number>(activeMetric.screenTimeEnt ?? 0);
+  const [prodMin, setProdMin] = useState<number>(activeMetric.screenTimeProd ?? 0);
 
   const handleUpdateScreenTime = async () => {
     synth.playTick();
@@ -177,9 +177,9 @@ export default function LifeOSPanel() {
   // Sleep logger inputs
   const [sleepBed, setSleepBed] = useState<string>(activeMetric.sleepTime || "23:00");
   const [sleepWake, setSleepWake] = useState<string>(activeMetric.wakeTime || "07:00");
-  const [sleepDuration, setSleepDuration] = useState<number>(activeMetric.sleepDuration || 7.5);
-  const [sleepQuality, setSleepQuality] = useState<number>(activeMetric.sleepQuality || 4);
-  const [wakeEnergy, setWakeEnergy] = useState<number>(activeMetric.wakeEnergy || 4);
+  const [sleepDuration, setSleepDuration] = useState<number>(activeMetric.sleepDuration ?? 8.0);
+  const [sleepQuality, setSleepQuality] = useState<number>(activeMetric.sleepQuality ?? 4);
+  const [wakeEnergy, setWakeEnergy] = useState<number>(activeMetric.wakeEnergy ?? 4);
 
   const handleUpdateSleep = async () => {
     synth.playTick();
@@ -193,9 +193,9 @@ export default function LifeOSPanel() {
   };
 
   // Workout logger inputs
-  const [workoutMin, setWorkoutMin] = useState<number>(activeMetric.workoutMinutes || 30);
-  const [workoutType, setWorkoutType] = useState<string>(activeMetric.workoutType || "Gym");
-  const [stepsCount, setStepsCount] = useState<number>(activeMetric.stepsCount || 6000);
+  const [workoutMin, setWorkoutMin] = useState<number>(activeMetric.workoutMinutes ?? 0);
+  const [workoutType, setWorkoutType] = useState<string>(activeMetric.workoutType ?? "Gym");
+  const [stepsCount, setStepsCount] = useState<number>(activeMetric.stepsCount ?? 0);
 
   const handleUpdateWorkout = async () => {
     synth.playTick();
@@ -205,6 +205,62 @@ export default function LifeOSPanel() {
       stepsCount: Number(stepsCount)
     });
   };
+
+  // Local reflection states so they do not save on every keystroke
+  const [biggestWinInput, setBiggestWinInput] = useState<string>(activeMetric.biggestWin || "");
+  const [reflectionLearnedInput, setReflectionLearnedInput] = useState<string>(activeMetric.reflectionLearned || "");
+  const [reflectionWentWellInput, setReflectionWentWellInput] = useState<string>(activeMetric.reflectionWentWell || "");
+  const [reflectionImproveTomorrowInput, setReflectionImproveTomorrowInput] = useState<string>(activeMetric.reflectionImproveTomorrow || "");
+
+  const handleUpdateReflections = async () => {
+    synth.playTick();
+    await saveDailyMetric(selectedDate, {
+      biggestWin: biggestWinInput,
+      reflectionLearned: reflectionLearnedInput,
+      reflectionWentWell: reflectionWentWellInput,
+      reflectionImproveTomorrow: reflectionImproveTomorrowInput
+    });
+  };
+
+  // Synchronize local states with activeMetric whenever selection or underlying values change
+  useEffect(() => {
+    setSocialMin(activeMetric.screenTimeSocial ?? 0);
+    setEntMin(activeMetric.screenTimeEnt ?? 0);
+    setProdMin(activeMetric.screenTimeProd ?? 0);
+
+    setSleepBed(activeMetric.sleepTime ?? "23:00");
+    setSleepWake(activeMetric.wakeTime ?? "07:00");
+    setSleepDuration(activeMetric.sleepDuration ?? 8.0);
+    setSleepQuality(activeMetric.sleepQuality ?? 4);
+    setWakeEnergy(activeMetric.wakeEnergy ?? 4);
+
+    setWorkoutMin(activeMetric.workoutMinutes ?? 0);
+    setWorkoutType(activeMetric.workoutType ?? "Gym");
+    setStepsCount(activeMetric.stepsCount ?? 0);
+
+    setBiggestWinInput(activeMetric.biggestWin ?? "");
+    setReflectionLearnedInput(activeMetric.reflectionLearned ?? "");
+    setReflectionWentWellInput(activeMetric.reflectionWentWell ?? "");
+    setReflectionImproveTomorrowInput(activeMetric.reflectionImproveTomorrow ?? "");
+  }, [
+    selectedDate,
+    activeMetric.id,
+    activeMetric.screenTimeSocial,
+    activeMetric.screenTimeEnt,
+    activeMetric.screenTimeProd,
+    activeMetric.sleepTime,
+    activeMetric.wakeTime,
+    activeMetric.sleepDuration,
+    activeMetric.sleepQuality,
+    activeMetric.wakeEnergy,
+    activeMetric.workoutMinutes,
+    activeMetric.workoutType,
+    activeMetric.stepsCount,
+    activeMetric.biggestWin,
+    activeMetric.reflectionLearned,
+    activeMetric.reflectionWentWell,
+    activeMetric.reflectionImproveTomorrow
+  ]);
 
   // Ask AI Coach triggers
   const handleAskCoach = async () => {
@@ -244,20 +300,20 @@ export default function LifeOSPanel() {
 
   // Calculations for Life Score
   // Calculated from Sleep, Diet checkmarks, Hydration progress, Mood check-in, Habit check-in, Workout duration, Steps count, Deep Work duration
-  const sleepWeight = (activeMetric.sleepScore || 70) * 0.15;
-  const dietWeight = (activeMetric.dietScore || 60) * 0.15;
+  const sleepWeight = (activeMetric.sleepScore ?? 0) * 0.15;
+  const dietWeight = (activeMetric.dietScore ?? 0) * 0.15;
   
-  const hydProgress = Math.min(100, Math.round(((activeMetric.dietWaterIntakeMl || 1200) / (activeMetric.hydrationGoalMl || 3000)) * 100));
+  const hydProgress = Math.min(100, Math.round(((activeMetric.dietWaterIntakeMl ?? 0) / (activeMetric.hydrationGoalMl || 3000)) * 100));
   const hydWeight = hydProgress * 0.15;
 
-  const stepsProgress = Math.min(100, Math.round(((activeMetric.stepsCount || 0) / (activeMetric.stepsGoal || 10000)) * 100));
+  const stepsProgress = Math.min(100, Math.round(((activeMetric.stepsCount ?? 0) / (activeMetric.stepsGoal || 10000)) * 100));
   const stepsWeight = stepsProgress * 0.10;
   
   const habitsChecked = activeMetric.habitsCompleted?.length || 0;
   const habitsWeight = Math.min(100, (habitsChecked / 4) * 100) * 0.15;
 
-  const workoutW = Math.min(100, ((activeMetric.workoutMinutes || 0) / 45) * 100) * 0.10;
-  const screenW = (activeMetric.screenTimeScore || 100) * 0.10;
+  const workoutW = Math.min(100, ((activeMetric.workoutMinutes ?? 0) / 45) * 100) * 0.10;
+  const screenW = (activeMetric.screenTimeScore ?? 100) * 0.10;
   const focusPointsW = (stats.focusScore || 72) * 0.10;
 
   const flagLifeScore = Math.min(100, Math.max(25, Math.round(
@@ -270,7 +326,7 @@ export default function LifeOSPanel() {
   
   // Custom Separate RPG Levels
   const learningLevel = Math.max(1, Math.floor(studyHours / 3.0) + 1);
-  const healthXp = (activeMetric.dietWaterIntakeMl || 1000) * 0.1 + (activeMetric.stepsCount || 0) * 0.05 + (activeMetric.workoutMinutes || 0) * 2;
+  const healthXp = (activeMetric.dietWaterIntakeMl ?? 0) * 0.1 + (activeMetric.stepsCount ?? 0) * 0.05 + (activeMetric.workoutMinutes ?? 0) * 2;
   const healthLevel = Math.max(1, Math.floor(healthXp / 300) + 1);
   const disciplineLevel = Math.max(1, Math.floor((activeMetric.habitsCompleted?.length || 0) * 1.5) + 1);
   const consistencyLevel = Math.max(1, Math.floor((stats.streak || 1) * 0.8 + (activeMetric.workoutStreak || 0) * 1.2) + 1);
@@ -294,9 +350,9 @@ export default function LifeOSPanel() {
   // Daily quest checklist
   const quests: DailyQuest[] = [
     { id: "q1", text: "Study focus segment exceeding 45 mins", type: "study", targetValue: 45, currentValue: Math.round(studyHours * 60), completed: studyHours * 60 >= 45, xpReward: 15 },
-    { id: "q2", text: "Drink at least 2.5L representing cognitive hydration", type: "water", targetValue: 2500, currentValue: activeMetric.dietWaterIntakeMl || 0, completed: (activeMetric.dietWaterIntakeMl || 0) >= 2500, xpReward: 20 },
-    { id: "q3", text: "Accomplish active workout or stretching log", type: "workout", targetValue: 30, currentValue: activeMetric.workoutMinutes || 0, completed: (activeMetric.workoutMinutes || 0) >= 30, xpReward: 15 },
-    { id: "q4", text: "Pedometer tracking exceed 6,000 steps", type: "steps", targetValue: 6000, currentValue: activeMetric.stepsCount || 0, completed: (activeMetric.stepsCount || 0) >= 6000, xpReward: 25 },
+    { id: "q2", text: "Drink at least 2.5L representing cognitive hydration", type: "water", targetValue: 2500, currentValue: activeMetric.dietWaterIntakeMl ?? 0, completed: (activeMetric.dietWaterIntakeMl ?? 0) >= 2500, xpReward: 20 },
+    { id: "q3", text: "Accomplish active workout or stretching log", type: "workout", targetValue: 30, currentValue: activeMetric.workoutMinutes ?? 0, completed: (activeMetric.workoutMinutes ?? 0) >= 30, xpReward: 15 },
+    { id: "q4", text: "Pedometer tracking exceed 6,000 steps", type: "steps", targetValue: 6000, currentValue: activeMetric.stepsCount ?? 0, completed: (activeMetric.stepsCount ?? 0) >= 6000, xpReward: 25 },
   ];
 
   // Competitive rank systems
@@ -745,7 +801,7 @@ export default function LifeOSPanel() {
                   <Droplet className="w-4 h-4 text-brand-blue" />
                   <span>2. Hydration engine</span>
                 </h3>
-                <span className="text-[10px] font-mono text-slate-500">Streak: {activeMetric.hydrationStreak || 1}d</span>
+                <span className="text-[10px] font-mono text-slate-500">Streak: {activeMetric.hydrationStreak ?? 0}d</span>
               </div>
 
               {/* Animated Bottle layout */}
@@ -759,7 +815,7 @@ export default function LifeOSPanel() {
                   {/* Filled level */}
                   <div
                     className="w-full bg-brand-blue/50 transition-all duration-700 shadow-[0_0_15px_rgba(77,168,255,0.3)]"
-                    style={{ height: `${Math.min(100, Math.round(((activeMetric.dietWaterIntakeMl || 1000) / (activeMetric.hydrationGoalMl || 3000)) * 100))}%` }}
+                    style={{ height: `${Math.min(100, Math.round(((activeMetric.dietWaterIntakeMl ?? 0) / (activeMetric.hydrationGoalMl || 3000)) * 100))}%` }}
                   />
 
                   {/* Glass reflections */}
@@ -768,7 +824,7 @@ export default function LifeOSPanel() {
                   {/* Inner text metric */}
                   <div className="absolute inset-0 flex items-center justify-center">
                     <span className="text-[10px] font-mono font-black text-white bg-slate-900/60 px-1 rounded">
-                      {activeMetric.dietWaterIntakeMl || 1000} ml
+                      {activeMetric.dietWaterIntakeMl ?? 0} ml
                     </span>
                   </div>
                 </div>
@@ -796,10 +852,10 @@ export default function LifeOSPanel() {
                       +750 mL
                     </button>
                     <button
-                      onClick={() => (async () => {
+                      onClick={async () => {
                         synth.playTick();
                         await saveDailyMetric(selectedDate, { dietWaterIntakeMl: 0, hydrationLoggedMl: 0 });
-                      })()}
+                      }}
                       className="py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-[10px] font-mono font-bold uppercase text-red-400"
                     >
                       Clear
@@ -980,8 +1036,9 @@ export default function LifeOSPanel() {
                 <input
                   type="text"
                   placeholder="e.g. Solved 20 DSA questions / shipped compiler design"
-                  value={activeMetric.biggestWin || ""}
-                  onChange={async (e) => await saveDailyMetric(selectedDate, { biggestWin: e.target.value })}
+                  value={biggestWinInput}
+                  onChange={(e) => setBiggestWinInput(e.target.value)}
+                  onBlur={handleUpdateReflections}
                   className="w-full bg-brand-bg border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-brand-purple"
                 />
               </div>
@@ -991,8 +1048,9 @@ export default function LifeOSPanel() {
                 <input
                   type="text"
                   placeholder="e.g. Spaced active recall works flawlessly"
-                  value={activeMetric.reflectionLearned || ""}
-                  onChange={async (e) => await saveDailyMetric(selectedDate, { reflectionLearned: e.target.value })}
+                  value={reflectionLearnedInput}
+                  onChange={(e) => setReflectionLearnedInput(e.target.value)}
+                  onBlur={handleUpdateReflections}
                   className="w-full bg-brand-bg border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-brand-purple"
                 />
               </div>
@@ -1004,8 +1062,9 @@ export default function LifeOSPanel() {
                 <textarea
                   rows={2}
                   placeholder="e.g. High focus energy bands in early morning sector"
-                  value={activeMetric.reflectionWentWell || ""}
-                  onChange={async (e) => await saveDailyMetric(selectedDate, { reflectionWentWell: e.target.value })}
+                  value={reflectionWentWellInput}
+                  onChange={(e) => setReflectionWentWellInput(e.target.value)}
+                  onBlur={handleUpdateReflections}
                   className="w-full bg-brand-bg border border-white/5 rounded-xl p-2 text-xs text-white focus:outline-none focus:border-brand-purple"
                 />
               </div>
@@ -1015,11 +1074,21 @@ export default function LifeOSPanel() {
                 <textarea
                   rows={2}
                   placeholder="e.g. Digital screen notifications disrupted studies in afternoon"
-                  value={activeMetric.reflectionImproveTomorrow || ""}
-                  onChange={async (e) => await saveDailyMetric(selectedDate, { reflectionImproveTomorrow: e.target.value })}
+                  value={reflectionImproveTomorrowInput}
+                  onChange={(e) => setReflectionImproveTomorrowInput(e.target.value)}
+                  onBlur={handleUpdateReflections}
                   className="w-full bg-brand-bg border border-white/5 rounded-xl p-2 text-xs text-white focus:outline-none focus:border-brand-purple"
                 />
               </div>
+            </div>
+
+            <div className="pt-2 flex justify-end">
+              <button
+                onClick={handleUpdateReflections}
+                className="px-4 py-2 bg-purple-500/10 hover:bg-purple-500/20 text-[#D8B4FE] border border-purple-500/20 hover:border-purple-500/35 text-xs font-bold uppercase rounded-xl transition-all"
+              >
+                Save Reflections & Journal
+              </button>
             </div>
           </div>
 

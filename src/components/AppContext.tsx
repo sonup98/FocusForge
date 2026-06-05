@@ -1344,87 +1344,92 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Life OS Tracker Helpers
   const saveDailyMetric = async (dateStr: string, data: Partial<DailyLifeMetrics>) => {
     if (!token) return;
+    
+    // 1. Write the Daily Metric
     try {
       const metricRef = doc(db, "users", token, "daily_metrics", dateStr);
       const docSnap = await getDoc(metricRef);
-      if (docSnap.exists()) {
-        const existing = docSnap.data() as DailyLifeMetrics;
-        const merged = { ...existing, ...data };
-        
-        // Recalculate metrics score
-        if (typeof merged.sleepQuality === 'number' && typeof merged.sleepDuration === 'number') {
-          merged.sleepScore = Math.min(100, Math.round(merged.sleepDuration * 10 + merged.sleepQuality * 4));
-        }
-        
-        let checkCount = 0;
-        if (merged.dietAteBreakfast) checkCount++;
-        if (merged.dietFruits) checkCount++;
-        if (merged.dietVegetables) checkCount++;
-        if (merged.dietProtein) checkCount++;
-        if (merged.dietAvoidedJunk) checkCount++;
-        if (merged.dietAvoidedSugar) checkCount++;
-        merged.dietScore = Math.round((checkCount / 6) * 100);
-        
-        if (typeof merged.screenTimeSocial === 'number' && typeof merged.screenTimeEnt === 'number' && typeof merged.screenTimeProd === 'number') {
-          const totalUnproductive = merged.screenTimeSocial + merged.screenTimeEnt;
-          merged.screenTimeScore = Math.max(0, 100 - Math.round(totalUnproductive * 0.4) + Math.min(20, Math.round(merged.screenTimeProd * 0.1)));
-        }
-        
-        await updateDoc(metricRef, merged);
-      } else {
-        const defaults: DailyLifeMetrics = {
-          id: dateStr,
-          createdAt: new Date().toISOString(),
-          sleepTime: "23:00",
-          wakeTime: "07:00",
-          sleepDuration: 7.5,
-          sleepQuality: 4,
-          wakeEnergy: 4,
-          sleepScore: 80,
-          dietAteBreakfast: true,
-          dietFruits: true,
-          dietVegetables: false,
-          dietProtein: true,
-          dietWaterIntakeMl: 1000,
-          dietAvoidedJunk: true,
-          dietAvoidedSugar: false,
-          dietScore: 50,
-          hydrationGoalMl: 3000,
-          hydrationLoggedMl: 500,
-          hydrationStreak: 1,
-          moodMorning: 'okay',
-          moodEvening: 'okay',
-          dailyEnergy: 'good',
-          habitsCompleted: [],
-          workoutMinutes: 0,
-          workoutType: 'Walking',
-          workoutStreak: 0,
-          stepsCount: 0,
-          stepsGoal: 10000,
-          screenTimeSocial: 0,
-          screenTimeEnt: 0,
-          screenTimeProd: 0,
-          screenTimeScore: 100,
-          reflectionWentWell: '',
-          reflectionDidNotGoWell: '',
-          reflectionLearned: '',
-          reflectionImproveTomorrow: '',
-          biggestWin: '',
-          ...data
-        };
-        await setDoc(metricRef, defaults);
+      
+      const existing = docSnap.exists() ? docSnap.data() as DailyLifeMetrics : {
+        id: dateStr,
+        createdAt: new Date().toISOString(),
+        sleepTime: "23:00",
+        wakeTime: "07:00",
+        sleepDuration: 7.5,
+        sleepQuality: 4,
+        wakeEnergy: 4,
+        sleepScore: 80,
+        dietAteBreakfast: false,
+        dietFruits: false,
+        dietVegetables: false,
+        dietProtein: false,
+        dietWaterIntakeMl: 0,
+        dietAvoidedJunk: false,
+        dietAvoidedSugar: false,
+        dietScore: 0,
+        hydrationGoalMl: 3000,
+        hydrationLoggedMl: 0,
+        hydrationStreak: 0,
+        moodMorning: 'okay',
+        moodEvening: 'okay',
+        dailyEnergy: 'good',
+        habitsCompleted: [],
+        workoutMinutes: 0,
+        workoutType: 'Walking',
+        workoutStreak: 0,
+        stepsCount: 0,
+        stepsGoal: 10000,
+        screenTimeSocial: 0,
+        screenTimeEnt: 0,
+        screenTimeProd: 0,
+        screenTimeScore: 100,
+        reflectionWentWell: '',
+        reflectionDidNotGoWell: '',
+        reflectionLearned: '',
+        reflectionImproveTomorrow: '',
+        biggestWin: '',
+      } as DailyLifeMetrics;
+
+      const merged = { ...existing, ...data };
+      
+      // Recalculate sleep score
+      if (typeof merged.sleepQuality === 'number' && typeof merged.sleepDuration === 'number') {
+        merged.sleepScore = Math.min(100, Math.round(merged.sleepDuration * 10 + merged.sleepQuality * 4));
       }
       
-      // Award nice gamified XP on health checks
-      if (user) {
+      // Recalculate diet score
+      let checkCount = 0;
+      if (merged.dietAteBreakfast) checkCount++;
+      if (merged.dietFruits) checkCount++;
+      if (merged.dietVegetables) checkCount++;
+      if (merged.dietProtein) checkCount++;
+      if (merged.dietAvoidedJunk) checkCount++;
+      if (merged.dietAvoidedSugar) checkCount++;
+      merged.dietScore = Math.round((checkCount / 6) * 100);
+      
+      // Recalculate screen time score
+      if (typeof merged.screenTimeSocial === 'number' && typeof merged.screenTimeEnt === 'number' && typeof merged.screenTimeProd === 'number') {
+        const totalUnproductive = merged.screenTimeSocial + merged.screenTimeEnt;
+        merged.screenTimeScore = Math.max(0, 100 - Math.round(totalUnproductive * 0.4) + Math.min(20, Math.round(merged.screenTimeProd * 0.1)));
+      }
+      
+      await setDoc(metricRef, merged);
+    } catch (e) {
+      handleFirestoreError(e, OperationType.WRITE, `users/${token}/daily_metrics/${dateStr}`);
+      return; // Stop execution if metric writing failed
+    }
+    
+    // 2. Award nice gamified XP on health checks
+    if (user) {
+      try {
         await updateDoc(doc(db, "users", token), {
           xp: (user.xp || 0) + 15,
           level: Math.floor(((user.xp || 0) + 15) / 1000) + 1,
           lastActive: new Date().toISOString()
         });
+      } catch (e) {
+        handleFirestoreError(e, OperationType.WRITE, `users/${token}`);
       }
-    } catch (e) {
-      handleFirestoreError(e, OperationType.WRITE, `users/${token}/daily_metrics/${dateStr}`);
     }
   };
 

@@ -6,66 +6,56 @@ service cloud.firestore {
     match /{document=**} {
       allow read, write: if false;
     }
-    
-    // Reusable Global Helpers
+
+    // Helper functions
     function isSignedIn() {
       return request.auth != null;
     }
 
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
-    }
-
-    // --- Users ---
+    // --- Users Profiles ---
     match /users/{userId} {
       allow read: if isSignedIn();
-      allow create: if isOwner(userId) 
+      allow create: if isSignedIn() && request.auth.uid == userId
         && request.resource.data.id == userId
         && request.resource.data.username is string
         && request.resource.data.username.size() >= 2
         && request.resource.data.username.size() <= 100
         && (request.resource.data.email == request.auth.token.email || request.resource.data.email is string);
-      allow update: if isOwner(userId)
-        && request.resource.data.id == userId
-        && request.resource.data.username is string;
-      allow delete: if false; // Profiles cannot be self-deleted in app
+      allow update: if isSignedIn() && request.auth.uid == userId;
+      allow delete: if false; // Profiles cannot be self-deleted in-app
     }
 
     // --- Subcollection: Subjects ---
     match /users/{userId}/subjects/{subjectId} {
-      allow read, write: if isOwner(userId);
+      allow read, write: if isSignedIn() && request.auth.uid == userId;
     }
 
     // --- Subcollection: Goals ---
     match /users/{userId}/goals/{goalId} {
-      allow read, write: if isOwner(userId);
+      allow read, write: if isSignedIn() && request.auth.uid == userId;
     }
 
     // --- Subcollection: Sessions ---
     match /users/{userId}/sessions/{sessionId} {
-      allow read, write: if isOwner(userId);
+      allow read, write: if isSignedIn() && request.auth.uid == userId;
     }
 
     // --- Subcollection: Daily Metrics ---
     match /users/{userId}/daily_metrics/{metricId} {
-      allow read, write: if isOwner(userId);
+      allow read, write: if isSignedIn() && request.auth.uid == userId;
     }
 
     // --- Subcollection: Achievements ---
     match /users/{userId}/achievements/{achievementId} {
       allow read: if isSignedIn(); // Friends can see achievements
-      allow write: if isOwner(userId);
+      allow write: if isSignedIn() && request.auth.uid == userId;
     }
 
     // --- Subcollection: Notifications ---
     match /users/{userId}/notifications/{notificationId} {
-      allow read: if isOwner(userId);
-      allow create: if isSignedIn(); // Allow other users to send notifications (like friend requests, reaction alerts)
-      allow update, delete: if isOwner(userId);
+      allow read: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn(); // Allow other users to send notifications
+      allow update, delete: if isSignedIn() && request.auth.uid == userId;
     }
 
     // --- Friendships ---
@@ -89,7 +79,7 @@ service cloud.firestore {
     // --- Live Sessions ---
     match /live_sessions/{userId} {
       allow read: if isSignedIn();
-      allow write: if isOwner(userId);
+      allow write: if isSignedIn() && request.auth.uid == userId;
     }
 
     // --- Focus Battles ---
