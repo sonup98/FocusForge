@@ -134,18 +134,11 @@ export default function TimerPanel() {
     }
   };
 
-  // Active page-view ticker for subtle clock tick-sounds
+  // Active page-view ticker for subtle clock ticks removed. We only stop ambient sound if timer is not running.
   useEffect(() => {
-    let audioTickSec: any;
-    if (isRunning) {
-      synth.playTick();
-      audioTickSec = setInterval(() => {
-        synth.playTick();
-      }, 1000);
-    } else {
+    if (!isRunning) {
       stopAmbientSound();
     }
-    return () => clearInterval(audioTickSec);
   }, [isRunning]);
 
   const handleToggleTimer = () => {
