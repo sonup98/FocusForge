@@ -66,7 +66,7 @@ export default function LandingPage({ onGetStarted }: LandingPageProps) {
               </div>
             </div>
             <span className="font-display font-bold text-xl tracking-tight bg-gradient-to-r from-white via-slate-100 to-brand-cyan bg-clip-text text-transparent">
-              FocusForge
+              Focus Forge
             </span>
           </div>
 
@@ -291,7 +291,7 @@ export default function LandingPage({ onGetStarted }: LandingPageProps) {
             <div className="w-12 h-12 rounded-xl bg-brand-cyan/10 flex items-center justify-center mb-5 group-hover:scale-105 transition-transform">
               <Brain className="w-6 h-6 text-brand-cyan" />
             </div>
-            <h3 className="font-display text-lg font-bold text-white mb-2">Google Gemini AI Insights</h3>
+            <h3 className="font-display text-lg font-bold text-white mb-2">Focus Forge AI Insights</h3>
             <p className="text-xs text-slate-400 leading-relaxed">
               Submit your study habits to Gemini 3.5 Flash server-side. Receive custom cognitive analyses, scheduling recommendations, and pinpoint weak areas.
             </p>

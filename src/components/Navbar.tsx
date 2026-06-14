@@ -6,7 +6,7 @@
 import React, { useState } from "react";
 import { useApp } from "./AppContext";
 import { Bell, Flame, LogOut, ShieldAlert, Check, Moon, Zap } from "lucide-react";
-import { synth } from "../utils";
+import { synth, getLevelAndProgress } from "../utils";
 
 interface NavbarProps {
   currentTab: string;
@@ -44,7 +44,7 @@ export default function Navbar({ currentTab, onTabChange }: NavbarProps) {
           </div>
         </div>
         <span className="font-display font-bold tracking-tight text-white hidden sm:inline-block">
-          FocusForge
+          Focus Forge
         </span>
       </div>
 
@@ -56,17 +56,38 @@ export default function Navbar({ currentTab, onTabChange }: NavbarProps) {
           <span>{user.streak} DAY STREAK</span>
         </div>
 
-        {/* User level indicators */}
-        <div className="hidden md:flex items-center space-x-2.5 bg-brand-cyan/5 border border-brand-cyan/20 rounded-lg px-3 py-1 font-mono text-[10px] text-brand-cyan select-none">
-          <span>LEVEL {user.level}</span>
-          <div className="w-12 h-1.5 bg-slate-800 rounded-full overflow-hidden">
-            <div
-              className="bg-brand-cyan h-full rounded-full"
-              style={{ width: `${Math.floor((user.xp % 1000) / 10)}%` }}
-            />
-          </div>
-          <span className="text-slate-500">{user.xp % 1000}/1000 XP</span>
-        </div>
+        {/* User separate level badges */}
+        {(() => {
+          const studyProg = getLevelAndProgress(user?.studyXp !== undefined ? user.studyXp : (user?.xp || 150));
+          const growthProg = getLevelAndProgress(user?.growthXp !== undefined ? user.growthXp : 100);
+          return (
+            <div className="hidden md:flex items-center space-x-3 select-none">
+              {/* Study/Learning Level Badge */}
+              <div className="flex items-center space-x-2 bg-purple-500/10 border border-purple-500/20 rounded-lg px-2.5 py-1 font-mono text-[10px] text-purple-300">
+                <span className="font-bold">STUDY Lvl {studyProg.level}</span>
+                <div className="w-10 h-1 bg-slate-800 rounded-full overflow-hidden">
+                  <div
+                    className="bg-purple-400 h-full rounded-full"
+                    style={{ width: `${Math.floor(studyProg.progress)}%` }}
+                  />
+                </div>
+                <span className="text-slate-500">{Math.floor(studyProg.currentLevelXP)}/{studyProg.nextLevelXP} XP</span>
+              </div>
+
+              {/* Growth OS Level Badge */}
+              <div className="flex items-center space-x-2 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-2.5 py-1 font-mono text-[10px] text-emerald-300">
+                <span className="font-bold">GROWTH Lvl {growthProg.level}</span>
+                <div className="w-10 h-1 bg-slate-800 rounded-full overflow-hidden">
+                  <div
+                    className="bg-emerald-400 h-full rounded-full"
+                    style={{ width: `${Math.floor(growthProg.progress)}%` }}
+                  />
+                </div>
+                <span className="text-slate-500">{Math.floor(growthProg.currentLevelXP)}/{growthProg.nextLevelXP} XP</span>
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Right control utilities */}
@@ -137,10 +158,18 @@ export default function Navbar({ currentTab, onTabChange }: NavbarProps) {
             alt="User avatar"
             className="w-9 h-9 rounded-full border border-brand-blue/30 object-cover"
           />
-          <div className="hidden lg:block text-left">
-            <p className="text-xs font-semibold text-white leading-tight">{user.username}</p>
-            <p className="text-[9px] text-slate-500 font-mono uppercase">LEVEL {user.level}</p>
-          </div>
+          {(() => {
+            const studyProg = getLevelAndProgress(user?.studyXp !== undefined ? user.studyXp : (user?.xp || 150));
+            const growthProg = getLevelAndProgress(user?.growthXp !== undefined ? user.growthXp : 100);
+            return (
+              <div className="hidden lg:block text-left">
+                <p className="text-xs font-semibold text-white leading-tight">{user.username}</p>
+                <p className="text-[9px] text-slate-500 font-mono uppercase">
+                  S-LVL <span className="text-purple-400">{studyProg.level}</span> • G-LVL <span className="text-emerald-400">{growthProg.level}</span>
+                </p>
+              </div>
+            );
+          })()}
 
           {/* Quick logout node */}
           <button

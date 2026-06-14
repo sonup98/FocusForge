@@ -14,6 +14,11 @@ export interface User {
   lastActive: string; // ISO string
   createdAt: string; // ISO string
   monthlyChampionCount?: number; // count of monthly crown wins
+  studyXp: number;
+  studyLevel: number;
+  growthXp: number;
+  growthLevel: number;
+  lastActiveDateStr?: string; // YYYY-MM-DD
 }
 
 export interface UserProfile extends User {

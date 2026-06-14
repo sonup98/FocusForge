@@ -5,6 +5,7 @@
 
 import React, { useState } from "react";
 import { useApp } from "./AppContext";
+import { getLevelAndProgress } from "../utils";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 import { 
   TrendingUp, 
@@ -21,7 +22,8 @@ import {
   Sparkles, 
   BookOpenCheck,
   History,
-  Timer
+  Timer,
+  Trash2
 } from "lucide-react";
 
 interface TopicStat {
@@ -33,7 +35,7 @@ interface TopicStat {
 }
 
 export default function AnalyticsPanel() {
-  const { user, sessions, subjects } = useApp();
+  const { user, sessions, subjects, deleteSession } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState("all");
 
@@ -188,40 +190,56 @@ export default function AnalyticsPanel() {
           
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
             {/* User credentials */}
-            <div className="flex items-center space-x-4">
-              <div className="relative">
-                <img
-                  src={user.avatar}
-                  alt={user.username}
-                  className="w-16 h-16 rounded-full border-2 border-brand-blue/50 object-cover shadow-[0_0_20px_rgba(77,168,255,0.2)]"
-                />
-                <div className="absolute -bottom-1 -right-1 bg-gradient-to-tr from-brand-blue to-brand-purple text-white p-1 rounded-full text-[10px] w-5 h-5 flex items-center justify-center font-bold border border-brand-bg uppercase">
-                  {user.level}
-                </div>
-              </div>
-              
-              <div className="text-left">
-                <div className="flex items-center space-x-2">
-                  <h2 className="font-display font-bold text-xl text-white tracking-tight">{user.username}</h2>
-                  <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded-full bg-brand-blue/10 border border-brand-blue/20 text-brand-blue flex items-center space-x-1 font-semibold">
-                    <Sparkles className="w-2.5 h-2.5" />
-                    <span>Focus Scholar</span>
-                  </span>
-                </div>
-                <p className="text-xs text-slate-400 mt-1">Ready to forge deep learning sessions today</p>
-                
-                {/* Level progression bar */}
-                <div className="mt-3 flex items-center space-x-2.5 w-64">
-                  <div className="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
-                    <div
-                      className="bg-brand-blue h-full rounded-full transition-all duration-300"
-                      style={{ width: `${(user.xp % 1000) / 10}%` }}
+            {(() => {
+              const studyProg = getLevelAndProgress(user?.studyXp !== undefined ? user.studyXp : (user?.xp || 150));
+              const growthProg = getLevelAndProgress(user?.growthXp !== undefined ? user.growthXp : 100);
+              return (
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                  <div className="relative shrink-0">
+                    <img
+                      src={user.avatar}
+                      alt={user.username}
+                      className="w-16 h-16 rounded-full border-2 border-brand-blue/50 object-cover shadow-[0_0_20px_rgba(77,168,255,0.2)]"
                     />
+                    <div className="absolute -bottom-1 -right-1 bg-gradient-to-tr from-purple-500 to-emerald-500 text-white pb-0.5 rounded-full text-[9px] w-6 h-6 flex items-center justify-center font-bold border border-brand-bg uppercase">
+                      ⚓
+                    </div>
                   </div>
-                  <span className="font-mono text-[9px] text-slate-400">{user.xp % 1000}/1000 XP</span>
+                  
+                  <div className="text-left">
+                    <div className="flex items-center space-x-2">
+                      <h2 className="font-display font-bold text-xl text-white tracking-tight">{user.username}</h2>
+                      <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded-full bg-brand-blue/10 border border-brand-blue/20 text-brand-blue flex items-center space-x-1 font-semibold">
+                        <Sparkles className="w-2.5 h-2.5" />
+                        <span>Focus Scholar</span>
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-400 mt-1">Ready to forge deep learning sessions today</p>
+                    
+                    {/* Separate mini level representations */}
+                    <div className="mt-3 flex flex-col gap-1.5 font-mono text-[10px] w-64">
+                      {/* Study Progress */}
+                      <div className="flex items-center justify-between text-purple-300">
+                        <span className="font-bold">STUDY Lvl {studyProg.level}</span>
+                        <div className="w-24 h-1.5 bg-slate-800 rounded-full overflow-hidden mx-2">
+                          <div className="bg-purple-400 h-full rounded-full" style={{ width: `${studyProg.progress}%` }} />
+                        </div>
+                        <span className="text-slate-500 text-[9px]">{Math.floor(studyProg.progress)}%</span>
+                      </div>
+                      
+                      {/* Growth Progress */}
+                      <div className="flex items-center justify-between text-emerald-300">
+                        <span className="font-bold">GROWTH Lvl {growthProg.level}</span>
+                        <div className="w-24 h-1.5 bg-slate-800 rounded-full overflow-hidden mx-2">
+                          <div className="bg-emerald-400 h-full rounded-full" style={{ width: `${growthProg.progress}%` }} />
+                        </div>
+                        <span className="text-slate-500 text-[9px]">{Math.floor(growthProg.progress)}%</span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
+              );
+            })()}
 
             {/* Micro stats summary rails */}
             <div className="flex flex-wrap items-center gap-3.5">
@@ -530,6 +548,72 @@ export default function AnalyticsPanel() {
                     <span className="font-semibold text-slate-300">
                       {formatLastStudied(item.lastStudied)}
                     </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* PERSISTENT FOCUS SPRINT LEDGER */}
+      <div className="glass-panel rounded-2xl p-6 border border-white/5 space-y-4 shadow-xl text-left">
+        <div>
+          <h3 className="text-sm font-display font-bold uppercase tracking-wider text-white flex items-center space-x-2">
+            <History className="w-4.5 h-4.5 text-rose-500" />
+            <span>Aesthetic Focus Logging Ledger</span>
+          </h3>
+          <p className="text-[10px] text-slate-500 mt-1">
+            Browse and prune individual historic study blocks. Instantly adjust your accumulated levels and focus hours.
+          </p>
+        </div>
+
+        {sessions.length === 0 ? (
+          <div className="py-8 text-center text-slate-500 text-xs font-mono">
+            No focus blocks recorded on record ledger.
+          </div>
+        ) : (
+          <div className="max-h-72 overflow-y-auto pr-1 space-y-2 border border-white/5 rounded-xl p-3 bg-brand-bg/40">
+            {sessions.slice().sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).map((sess) => {
+              return (
+                <div 
+                  key={sess.id} 
+                  className="p-3 bg-white/[0.01] hover:bg-white/[0.03] rounded-lg border border-white/5 transition-colors flex items-center justify-between gap-3 text-xs"
+                >
+                  <div className="flex flex-col space-y-1">
+                    <div className="flex items-center space-x-2">
+                      <span className="font-display font-medium text-white">{sess.topic || "Untitled Focus session"}</span>
+                      <span 
+                        className="text-[8px] font-mono px-1.5 py-0.5 rounded uppercase font-semibold text-slate-300"
+                        style={{ backgroundColor: 'rgba(255,255,255,0.06)' }}
+                      >
+                        {sess.subject}
+                      </span>
+                    </div>
+                    <span className="text-[9px] text-slate-500 font-mono">
+                      {new Date(sess.createdAt).toLocaleString()}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center space-x-4">
+                    <div className="text-right">
+                      <span className="font-mono text-xs font-bold text-brand-cyan">
+                        {formatSecondsToReadable(sess.duration)}
+                      </span>
+                      <p className="text-[8px] font-mono text-slate-500 uppercase tracking-wider">{sess.type || 'study'}</p>
+                    </div>
+
+                    <button
+                      onClick={() => {
+                        if (confirm(`Are you sure you want to delete "${sess.topic || 'Untitled Focus session'}" session? This will modify your stats.`)) {
+                          deleteSession(sess.id);
+                        }
+                      }}
+                      className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 hover:text-red-300 transition-colors cursor-pointer"
+                      title="Delete log record"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
               );

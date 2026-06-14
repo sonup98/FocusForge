@@ -22,7 +22,7 @@ import {
   TeamGroup,
   DailyQuest
 } from "../types";
-import { synth } from "../utils";
+import { synth, getLocalDateStr, calculateNewStreak, getLevelAndProgress, getLevelFromXP } from "../utils";
 import { auth, db, googleProvider } from "../firebase";
 import { 
   signInWithEmailAndPassword, 
@@ -137,6 +137,7 @@ interface AppContextType {
     moodAfter?: 'tired' | 'okay' | 'energetic' | 'distracted' | 'calm',
     reflection?: Reflection
   ) => Promise<any>;
+  deleteSession: (id: string) => Promise<void>;
   
   // Social networks
   sendFriendRequest: (friendId: string) => Promise<void>;
@@ -290,16 +291,53 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               xp: 150,
               level: 1,
               streak: 1,
+              studyXp: 150,
+              studyLevel: 1,
+              growthXp: 100,
+              growthLevel: 1,
+              lastActiveDateStr: getLocalDateStr(),
               lastActive: new Date().toISOString(),
               createdAt: new Date().toISOString()
             };
             await setDoc(userRef, profileData);
           } else {
-            profileData = userSnap.data() as User;
-            // Refresh user active date
-            const updateData = { lastActive: new Date().toISOString() };
-            await updateDoc(userRef, updateData);
-            profileData = { ...profileData, ...updateData };
+            const rawData = userSnap.data() as User;
+            let needsSave = false;
+
+            // Migrate if needed
+            let sXp = rawData.studyXp !== undefined ? rawData.studyXp : (rawData.xp || 150);
+            let sLvl = rawData.studyLevel !== undefined ? rawData.studyLevel : getLevelFromXP(sXp);
+            let gXp = rawData.growthXp !== undefined ? rawData.growthXp : 100;
+            let gLvl = rawData.growthLevel !== undefined ? rawData.growthLevel : getLevelFromXP(gXp);
+
+            if (rawData.studyXp === undefined || rawData.growthXp === undefined) {
+              needsSave = true;
+            }
+
+            const todayStr = getLocalDateStr();
+            const lastDateStr = rawData.lastActiveDateStr || getLocalDateStr(new Date(rawData.lastActive || Date.now()));
+            const currentStreak = rawData.streak || 1;
+            const { nextStreak, updated: streakUpdated } = calculateNewStreak(lastDateStr, todayStr, currentStreak);
+
+            const updateData: any = {
+              lastActive: new Date().toISOString(),
+              studyXp: sXp,
+              studyLevel: sLvl,
+              growthXp: gXp,
+              growthLevel: gLvl,
+            };
+
+            if (streakUpdated || rawData.lastActiveDateStr === undefined) {
+              updateData.streak = nextStreak;
+              updateData.lastActiveDateStr = todayStr;
+              needsSave = true;
+            }
+
+            if (needsSave || streakUpdated) {
+              await updateDoc(userRef, updateData);
+            }
+
+            profileData = { ...rawData, ...updateData };
           }
           
           setUser(profileData);
@@ -359,22 +397,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const unsubSessions = onSnapshot(sessQuery, (snap) => {
       const items = snap.docs.map(d => ({ id: d.id, ...d.data() })) as StudySession[];
       setSessions(items);
-
-      // Recalculate quick dashboard stats
-      const totalSeconds = items.reduce((acc, s) => acc + s.duration, 0);
-      const totalHours = Number((totalSeconds / 3600).toFixed(1));
-      const activeGoalsCount = goals.filter(g => g.status === 'active').length;
-      const currentStreak = userRef.current?.streak || 1;
-      const focusScore = Math.min(100, Math.max(50, 70 + currentStreak * 2 + items.length));
-      const productivityScore = Math.min(100, Math.max(45, 65 + Math.floor(totalHours * 1.5)));
-      
-      setStats({
-        totalHours,
-        streak: currentStreak,
-        goalsCount: activeGoalsCount,
-        focusScore,
-        productivityScore,
-      });
     }, (error) => {
       handleFirestoreError(error, OperationType.LIST, `users/${token}/sessions`);
     });
@@ -562,6 +584,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       feedUnsub();
     };
   }, [token]);
+
+  // Reactively calculate quick dashboard stats when core collections change
+  useEffect(() => {
+    if (!token) return;
+    const totalSeconds = sessions.reduce((acc, s) => acc + s.duration, 0);
+    const totalHours = Number((totalSeconds / 3600).toFixed(1));
+    const activeGoalsCount = goals.filter(g => g.status === 'active').length;
+    const currentStreak = user?.streak || 1;
+    const focusScore = Math.min(100, Math.max(50, 70 + currentStreak * 2 + sessions.length));
+    const productivityScore = Math.min(100, Math.max(45, 65 + Math.floor(totalHours * 1.5)));
+
+    setStats(prev => ({
+      ...prev,
+      totalHours,
+      streak: currentStreak,
+      goalsCount: activeGoalsCount,
+      focusScore,
+      productivityScore,
+    }));
+  }, [sessions, goals, user, token]);
 
   // Auth Operations
   const login = async (email: string, password: string) => {
@@ -850,12 +892,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
 
     // 2. Grant XP / Leveling algorithm
-    const xpGained = Math.ceil((durationSeconds / 60) * 10) || 120; // boost study sessions slightly
-    let nextXp = (user.xp || 0) + xpGained;
-    const currentLevel = user.level || 1;
-    let nextThreshold = currentLevel * 1000;
-    const leveledUp = nextXp >= nextThreshold;
-    const newLevel = leveledUp ? currentLevel + 1 : currentLevel;
+    const studyMinutes = Math.ceil(durationSeconds / 60);
+    const studyXpBase = (studyMinutes * 2) || 12; // balanced 2 XP per minute of study
+    const totalStudyXpGained = studyXpBase + 10; // flat 10 XP completion bonus
+    let additionalStudyXp = 0;
 
     // 3. Update Duo accountability streaks on active friendships
     try {
@@ -940,13 +980,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           statusUpdate.creatorScore = newScore;
           if (didCreatorWin) {
             statusUpdate.status = "creator_won";
-            nextXp += 150; // extra victory XP!
+            additionalStudyXp += 50; // victory Study XP!
           }
         } else {
           statusUpdate.friendScore = newScore;
           if (didFriendWin) {
             statusUpdate.status = "friend_won";
-            nextXp += 150; // extra victory XP!
+            additionalStudyXp += 50; // victory Study XP!
           }
         }
 
@@ -974,7 +1014,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             id: selfNotifyRef.id,
             userId: token,
             type: "challenge_win",
-            content: `🏆 CHAMPION SLAM! You defeated ${peerName} in the study challenge and won +150 bonus XP!`,
+            content: `🏆 CHAMPION SLAM! You defeated ${peerName} in the study challenge and won +50 bonus Study XP!`,
             read: false,
             createdAt: new Date().toISOString()
           });
@@ -987,17 +1027,36 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
 
     // 5. Save final XP / User profile Level indicators
+    let finalStudyXp = (user.studyXp || user.xp || 150) + totalStudyXpGained + additionalStudyXp;
+    let finalStudyLevel = getLevelFromXP(finalStudyXp);
+    let leveledUp = finalStudyLevel > (user.studyLevel || user.level || 1);
+
     try {
       const sessSnap = await getDocs(collection(db, "users", token, "sessions"));
-      const totalSecsCombined = sessSnap.docs.reduce((acc, d) => acc + (d.data().duration || 0), 0) + durationSeconds;
+      const totalSecsCombined = sessSnap.docs.reduce((acc, d) => acc + (d.data().duration || 0), 0);
       const exactTotalHours = Number((totalSecsCombined / 3600).toFixed(1));
 
-      await updateDoc(doc(db, "users", token), {
-        xp: nextXp,
-        level: newLevel,
+      const todayStr = getLocalDateStr();
+      const lastDateStr = user.lastActiveDateStr || getLocalDateStr(new Date(user.lastActive || Date.now()));
+      const currentStreak = user.streak || 1;
+      const { nextStreak, updated: streakUpdated } = calculateNewStreak(lastDateStr, todayStr, currentStreak);
+
+      const userUpdate: any = {
+        studyXp: finalStudyXp,
+        studyLevel: finalStudyLevel,
+        // Sync original credentials for backward compatibility
+        xp: finalStudyXp,
+        level: finalStudyLevel,
         totalHours: exactTotalHours,
         lastActive: new Date().toISOString()
-      });
+      };
+
+      if (streakUpdated || user.lastActiveDateStr === undefined) {
+        userUpdate.streak = nextStreak;
+        userUpdate.lastActiveDateStr = todayStr;
+      }
+
+      await updateDoc(doc(db, "users", token), userUpdate);
     } catch (e) {
       handleFirestoreError(e, OperationType.WRITE, `users/${token}`);
     }
@@ -1056,9 +1115,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     if (durationSeconds >= 7200) {
        await unlockBadge("marathon", "Marathoner Focus", "Complete a single tireless continuous study session exceeding 2 hours.", "Clock");
-    }
+     }
 
-    return { session: newSession, status: "saved", xpGained, leveledUp };
+    return { session: newSession, status: "saved", xpGained: totalStudyXpGained, leveledUp };
+  };
+
+  // Delete historic session
+  const deleteSession = async (sessionId: string) => {
+    if (!token) return;
+    try {
+       await deleteDoc(doc(db, "users", token, "sessions", sessionId));
+    } catch (e) {
+       handleFirestoreError(e, OperationType.DELETE, `users/${token}/sessions/${sessionId}`);
+    }
   };
 
   // Social Friendship Requests
@@ -1413,23 +1482,66 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         merged.screenTimeScore = Math.max(0, 100 - Math.round(totalUnproductive * 0.4) + Math.min(20, Math.round(merged.screenTimeProd * 0.1)));
       }
       
+      // Calculate dynamic Growth XP reward based on check-ins
+      let growthXpGainedVal = 15; // base log XP
+      
+      const prevWorkoutMin = existing.workoutMinutes || 0;
+      const curWorkoutMin = merged.workoutMinutes || 0;
+      if (curWorkoutMin >= 15 && prevWorkoutMin < 15) {
+        growthXpGainedVal += 15; // Workout bonus!
+      }
+      
+      const goalMl = merged.hydrationGoalMl || 3000;
+      const loggedMl = merged.hydrationLoggedMl || 0;
+      const prevLoggedMl = existing.hydrationLoggedMl || 0;
+      const wasMet = prevLoggedMl >= goalMl;
+      const isMet = loggedMl >= goalMl;
+      if (isMet && !wasMet) {
+        growthXpGainedVal += 15; // Hydration target bonus!
+      }
+      
+      const prevHabitsCount = existing.habitsCompleted?.length || 0;
+      const newHabitsCount = merged.habitsCompleted?.length || 0;
+      if (newHabitsCount > prevHabitsCount) {
+        growthXpGainedVal += (newHabitsCount - prevHabitsCount) * 5; // 5 XP per checked habit
+      }
+      
+      if (merged.reflectionWentWell && !existing.reflectionWentWell) {
+        growthXpGainedVal += 10; // reflection bonus!
+      }
+
       await setDoc(metricRef, merged);
+
+      // Award nice gamified XP on health checks
+      if (user) {
+        const finalGrowthXp = (user.growthXp || 100) + growthXpGainedVal;
+        const finalGrowthLevel = getLevelFromXP(finalGrowthXp);
+        
+        try {
+          const todayStr = getLocalDateStr();
+          const lastDateStr = user.lastActiveDateStr || getLocalDateStr(new Date(user.lastActive || Date.now()));
+          const currentStreak = user.streak || 1;
+          const { nextStreak, updated: streakUpdated } = calculateNewStreak(lastDateStr, todayStr, currentStreak);
+
+          const userUpdate: any = {
+            growthXp: finalGrowthXp,
+            growthLevel: finalGrowthLevel,
+            lastActive: new Date().toISOString()
+          };
+
+          if (streakUpdated || user.lastActiveDateStr === undefined) {
+            userUpdate.streak = nextStreak;
+            userUpdate.lastActiveDateStr = todayStr;
+          }
+
+          await updateDoc(doc(db, "users", token), userUpdate);
+        } catch (e) {
+          handleFirestoreError(e, OperationType.WRITE, `users/${token}`);
+        }
+      }
     } catch (e) {
       handleFirestoreError(e, OperationType.WRITE, `users/${token}/daily_metrics/${dateStr}`);
       return; // Stop execution if metric writing failed
-    }
-    
-    // 2. Award nice gamified XP on health checks
-    if (user) {
-      try {
-        await updateDoc(doc(db, "users", token), {
-          xp: (user.xp || 0) + 15,
-          level: Math.floor(((user.xp || 0) + 15) / 1000) + 1,
-          lastActive: new Date().toISOString()
-        });
-      } catch (e) {
-        handleFirestoreError(e, OperationType.WRITE, `users/${token}`);
-      }
     }
   };
 
@@ -1586,6 +1698,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         deleteSubject,
         addGoal,
         logSession,
+        deleteSession,
         sendFriendRequest,
         respondFriendRequest,
         getStrangerUsers,

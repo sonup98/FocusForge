@@ -6,7 +6,7 @@
 import React, { useState } from "react";
 import { useApp } from "./AppContext";
 import { Flame, Clock, Target, Gauge, Sparkles, Trophy, Zap, AlertCircle, Users } from "lucide-react";
-import { formatHours, synth } from "../utils";
+import { formatHours, synth, getLevelAndProgress } from "../utils";
 
 interface DashboardOverviewProps {
   onNavigateToTab: (tab: string) => void;
@@ -108,34 +108,77 @@ export default function DashboardOverview({ onNavigateToTab }: DashboardOverview
       </div>
 
       {/* RPG LEVEL & XP PROGRESSION HUDS */}
-      <div className="p-5 rounded-2xl bg-gradient-to-r from-brand-purple/10 to-brand-blue/10 border border-brand-purple/20">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-3">
-          <div className="text-left">
-            <span className="text-[9px] font-mono tracking-widest text-[#A699CC] uppercase font-bold">Forge Character Stat</span>
-            <h2 className="text-white font-display font-medium text-sm flex items-center space-x-2 mt-0.5">
-              <span>Class rank:</span>
-              <span className="text-brand-purple font-bold font-mono">LEVEL {user?.level || 1}</span>
-              <span className="text-xs text-slate-400">({(user?.level || 1) >= 5 ? "Forge Sovereign 👑" : (user?.level || 1) >= 3 ? "Elite Sage 🧠" : "Active Novice ⚔️"})</span>
-            </h2>
-          </div>
-          <div className="text-right mt-1.5 md:mt-0">
-            <span className="text-xs font-mono font-bold text-white">{stats.xp || 0} Total XP</span>
-          </div>
-        </div>
+      {(() => {
+        const studyProg = getLevelAndProgress(user?.studyXp !== undefined ? user.studyXp : (user?.xp || 150));
+        const growthProg = getLevelAndProgress(user?.growthXp !== undefined ? user.growthXp : 100);
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Study Progression Card */}
+            <div className="p-5 rounded-2xl bg-[#0F0A1E]/80 border border-purple-500/20 shadow-[0_0_20px_rgba(139,92,246,0.05)] relative overflow-hidden group">
+              <div className="absolute top-0 right-0 w-24 h-24 bg-purple-500/5 rounded-full blur-2xl" />
+              <div className="flex justify-between items-start mb-3 relative z-10">
+                <div>
+                  <span className="text-[10px] font-mono tracking-widest text-[#B794F4] uppercase font-bold">Learning Level</span>
+                  <h2 className="text-white font-display font-medium text-sm flex items-center space-x-2 mt-0.5">
+                    <span className="text-purple-400 font-bold font-mono">LEVEL {studyProg.level}</span>
+                    <span className="text-[10px] text-slate-400">({studyProg.level >= 5 ? "Forge Sovereign 👑" : studyProg.level >= 3 ? "Elite Sage 🧠" : "Active Novice ⚔️"})</span>
+                  </h2>
+                </div>
+                <div className="text-right">
+                  <span className="text-xs font-mono font-bold text-[#D6BCFA]">{user?.studyXp || 150} Study XP</span>
+                </div>
+              </div>
 
-        {/* Level progress bar */}
-        <div className="w-full bg-brand-bg/50 h-3 rounded-full overflow-hidden border border-white/5 p-[2px]">
-          <div 
-            className="bg-gradient-to-r from-brand-purple via-brand-pink to-brand-cyan h-full rounded-full transition-all duration-1000 shadow-[0_0_15px_rgba(139,92,246,0.6)]"
-            style={{ width: `${Math.max(8, Math.min(100, (stats.xp || 0) % 100 || 25))}%` }}
-          />
-        </div>
+              {/* Level progress bar */}
+              <div className="w-full bg-slate-900/60 h-2.5 rounded-full overflow-hidden border border-white/5 p-[1px] relative z-10">
+                <div 
+                  className="bg-gradient-to-r from-purple-500 via-indigo-500 to-pink-500 h-full rounded-full transition-all duration-1000 shadow-[0_0_10px_rgba(168,85,247,0.5)]"
+                  style={{ width: `${studyProg.progress}%` }}
+                />
+              </div>
 
-        <div className="flex justify-between items-center mt-2">
-          <span className="text-[10px] text-slate-500 font-sans">Level Progress Bar</span>
-          <span className="text-[10px] text-[#22D3EE] font-mono font-bold">{(stats.xp || 0) % 100}/100 XP to next level</span>
-        </div>
-      </div>
+              <div className="flex justify-between items-center mt-2 relative z-10">
+                <span className="text-[9px] text-slate-500 font-sans">Level Progress</span>
+                <span className="text-[9px] text-purple-300 font-mono font-bold">
+                  {Math.floor(studyProg.currentLevelXP)}/{studyProg.nextLevelXP} XP ({Math.floor(studyProg.progress)}%) to next level
+                </span>
+              </div>
+            </div>
+
+            {/* Growth OS Progression Card */}
+            <div className="p-5 rounded-2xl bg-[#0A1612]/80 border border-emerald-500/20 shadow-[0_0_20px_rgba(16,185,129,0.05)] relative overflow-hidden group">
+              <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/5 rounded-full blur-2xl" />
+              <div className="flex justify-between items-start mb-3 relative z-10">
+                <div>
+                  <span className="text-[10px] font-mono tracking-widest text-[#51CF66] uppercase font-bold">Growth Oswald</span>
+                  <h2 className="text-white font-display font-medium text-sm flex items-center space-x-2 mt-0.5">
+                    <span className="text-emerald-400 font-bold font-mono">LEVEL {growthProg.level}</span>
+                    <span className="text-[10px] text-slate-400">({growthProg.level >= 5 ? "Pathfinder Master 💎" : growthProg.level >= 3 ? "Aesthetic Adept 🧘" : "Daily Explorer 🧭"})</span>
+                  </h2>
+                </div>
+                <div className="text-right">
+                  <span className="text-xs font-mono font-bold text-[#B1F2C9]">{user?.growthXp || 100} Growth XP</span>
+                </div>
+              </div>
+
+              {/* Level progress bar */}
+              <div className="w-full bg-slate-900/60 h-2.5 rounded-full overflow-hidden border border-white/5 p-[1px] relative z-10">
+                <div 
+                  className="bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 h-full rounded-full transition-all duration-1000 shadow-[0_0_10px_rgba(16,185,129,0.5)]"
+                  style={{ width: `${growthProg.progress}%` }}
+                />
+              </div>
+
+              <div className="flex justify-between items-center mt-2 relative z-10">
+                <span className="text-[9px] text-slate-500 font-sans">Level Progress</span>
+                <span className="text-[9px] text-emerald-300 font-mono font-bold">
+                  {Math.floor(growthProg.currentLevelXP)}/{growthProg.nextLevelXP} XP ({Math.floor(growthProg.progress)}%) to next level
+                </span>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Primary Statistics Bento Grid */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">

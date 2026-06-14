@@ -159,3 +159,82 @@ export function getMutedTailwindColor(name: string): string {
   };
   return colors[name] || "from-slate-400 to-slate-600";
 }
+
+// RPG progression formulas & helper calculations
+export function getLevelAndProgress(xp: number) {
+  if (xp < 100) {
+    return { level: 1, currentLevelXP: xp, nextLevelXP: 100, progress: (xp / 100) * 100 };
+  }
+  let level = 1;
+  while (true) {
+    const nextLevelCumulative = 25 * (level + 1) * (level + 2) - 50;
+    if (xp >= nextLevelCumulative) {
+      level++;
+    } else {
+      break;
+    }
+  }
+  const currentLevelCumulative = level === 1 ? 0 : 25 * level * (level + 1) - 50;
+  const nextLevelCumulative = 25 * (level + 1) * (level + 2) - 50;
+  const xpInLevel = xp - currentLevelCumulative;
+  const xpNeededForNext = nextLevelCumulative - currentLevelCumulative;
+  return {
+    level,
+    currentLevelXP: xpInLevel,
+    nextLevelXP: xpNeededForNext,
+    progress: Math.min(100, Math.max(0, (xpInLevel / xpNeededForNext) * 100))
+  };
+}
+
+export function getLevelFromXP(xp: number): number {
+  return getLevelAndProgress(xp).level;
+}
+
+export function getLocalDateStr(d = new Date()) {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export function parseLocalDateStr(dateStr: string): Date {
+  const clean = dateStr.substring(0, 10); // get "YYYY-MM-DD"
+  const parts = clean.split("-");
+  if (parts.length === 3) {
+    const year = parseInt(parts[0], 10);
+    const month = parseInt(parts[1], 10) - 1;
+    const day = parseInt(parts[2], 10);
+    return new Date(year, month, day);
+  }
+  return new Date(dateStr);
+}
+
+export function calculateNewStreak(lastDateStr: string | null | undefined, todayStr: string, currentStreak: number): { nextStreak: number; updated: boolean } {
+  if (!lastDateStr) {
+    return { nextStreak: 1, updated: true };
+  }
+  
+  const cleanLast = lastDateStr.substring(0, 10);
+  const cleanToday = todayStr.substring(0, 10);
+  
+  if (cleanLast === cleanToday) {
+    return { nextStreak: currentStreak || 1, updated: false };
+  }
+  
+  // Parse dates to verify consecutive days using local year/month/day parameters
+  const lastDate = parseLocalDateStr(cleanLast);
+  const todayDate = parseLocalDateStr(cleanToday);
+  
+  const diffTime = todayDate.getTime() - lastDate.getTime();
+  const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+  
+  if (diffDays === 1) {
+    return { nextStreak: (currentStreak || 0) + 1, updated: true };
+  } else if (diffDays > 1) {
+    return { nextStreak: 1, updated: true };
+  } else {
+    // todayDate is in the past compared to lastDate
+    return { nextStreak: currentStreak || 1, updated: false };
+  }
+}
+

@@ -1,5 +1,5 @@
 {
-  "name": "FocusForge",
+  "name": "Focus Forge",
   "description": "A collaborative study-tracker, co-working sync timer, and gamified consistency dashboard powered by Gemini AI telemetry diagnostics.",
   "requestFramePermissions": [
     "microphone",
