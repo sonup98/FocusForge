@@ -5,7 +5,7 @@
 
 import React, { useState } from "react";
 import { useApp } from "./AppContext";
-import { Plus, Check, Trash2, FolderPlus, BookOpen, AlertCircle, Sparkles, Book, Save, CheckSquare } from "lucide-react";
+import { Plus, Check, Trash2, FolderPlus, BookOpen, AlertCircle, Sparkles, Book, Save, CheckSquare, X } from "lucide-react";
 import { synth } from "../utils";
 
 export default function StudyPlanner() {
@@ -21,6 +21,8 @@ export default function StudyPlanner() {
   // Task creation states
   const [taskText, setTaskText] = useState("");
   const [subjectNotes, setSubjectNotes] = useState("");
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "success" | "error">("idle");
+  const [confirmDeleteSubId, setConfirmDeleteSubId] = useState<string | null>(null);
 
   const selectedSub = subjects.find((s) => s.id === activeSubId);
 
@@ -85,8 +87,15 @@ export default function StudyPlanner() {
     synth.playTick();
     if (!selectedSub) return;
 
-    await updateSubject(selectedSub.id, selectedSub.notes || "", subjectNotes);
-    alert("Subject notes saved successfully!");
+    setSaveStatus("saving");
+    try {
+      await updateSubject(selectedSub.id, selectedSub.tasks || [], subjectNotes);
+      setSaveStatus("success");
+      setTimeout(() => setSaveStatus("idle"), 3000);
+    } catch (e) {
+      setSaveStatus("error");
+      setTimeout(() => setSaveStatus("idle"), 3000);
+    }
   };
 
   const handleSelectSubject = (id: string, notes: string) => {
@@ -181,12 +190,47 @@ export default function StudyPlanner() {
                       <h4 className="text-xs font-bold text-white truncate max-w-[130px]">{sub.name}</h4>
                     </div>
                     
-                    <button
-                      onClick={(e) => { e.stopPropagation(); handleDeleteSubject(sub.id); }}
-                      className="w-6 h-6 rounded flex items-center justify-center hover:bg-rose-500/10 text-slate-600 hover:text-rose-400 transition-colors"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    {confirmDeleteSubId === sub.id ? (
+                      <div className="flex items-center space-x-1" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          onClick={async (e) => {
+                            e.stopPropagation();
+                            try {
+                              await deleteSubject(sub.id);
+                              if (activeSubId === sub.id) {
+                                setActiveSubId(null);
+                              }
+                            } catch (error) {}
+                            setConfirmDeleteSubId(null);
+                          }}
+                          className="w-5 h-5 rounded bg-red-600 hover:bg-red-500 text-white flex items-center justify-center transition-all hover:scale-105 active:scale-95 shadow-lg"
+                          title="Confirm Delete"
+                        >
+                          <Check className="w-3 h-3" />
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setConfirmDeleteSubId(null);
+                          }}
+                          className="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition-all hover:scale-105 active:scale-95 shadow-lg"
+                          title="Cancel"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={(e) => { 
+                          e.stopPropagation(); 
+                          setConfirmDeleteSubId(sub.id); 
+                        }}
+                        className="w-6 h-6 rounded flex items-center justify-center hover:bg-rose-500/10 text-slate-600 hover:text-rose-400 transition-all cursor-pointer"
+                        title="Delete Subject"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
 
                   {/* Tasks completion percentage indicators */}
@@ -284,13 +328,26 @@ export default function StudyPlanner() {
             <div className="glass-panel rounded-2xl p-6 text-left">
               <div className="flex justify-between items-center pb-2 border-b border-white/5 mb-4">
                 <h4 className="text-xs font-mono text-slate-400 uppercase tracking-widest">Subject Notes</h4>
-                <button
-                  onClick={handleSaveNotes}
-                  className="px-3.5 py-1.5 bg-brand-purple hover:bg-brand-purple/90 text-white font-mono text-[10px] font-bold uppercase rounded-lg transition-all flex items-center space-x-1.5"
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>Save Notes</span>
-                </button>
+                <div className="flex items-center space-x-3">
+                  {saveStatus === "saving" && (
+                    <span className="text-[10px] text-brand-purple font-mono font-bold animate-pulse uppercase">Saving to Firebase...</span>
+                  )}
+                  {saveStatus === "success" && (
+                    <span className="text-[10px] text-green-400 font-mono font-bold uppercase flex items-center space-x-1">
+                      <span>✓ Saved!</span>
+                    </span>
+                  )}
+                  {saveStatus === "error" && (
+                    <span className="text-[10px] text-red-500 font-mono font-bold uppercase">Error saving</span>
+                  )}
+                  <button
+                    onClick={handleSaveNotes}
+                    className="px-3.5 py-1.5 bg-brand-purple hover:bg-brand-purple/90 text-white font-mono text-[10px] font-bold uppercase rounded-lg transition-all flex items-center space-x-1.5"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>Save Notes</span>
+                  </button>
+                </div>
               </div>
 
               <textarea

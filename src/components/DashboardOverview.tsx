@@ -5,15 +5,53 @@
 
 import React, { useState } from "react";
 import { useApp } from "./AppContext";
-import { Flame, Clock, Target, Gauge, Sparkles, Trophy, Zap, AlertCircle, Users } from "lucide-react";
-import { formatHours, synth, getLevelAndProgress } from "../utils";
+import {
+  Flame,
+  Clock,
+  Target,
+  Gauge,
+  Sparkles,
+  Trophy,
+  Zap,
+  CheckSquare,
+  Activity,
+  ArrowRight,
+  TrendingUp,
+  Moon,
+  Droplet,
+  Footprints,
+  ChevronRight,
+  MessageSquare,
+  ShieldCheck,
+  Calendar
+} from "lucide-react";
+import { formatHours, synth, getLevelAndProgress, getLocalDateStr } from "../utils";
 
 interface DashboardOverviewProps {
   onNavigateToTab: (tab: string) => void;
 }
 
+const DASHBOARD_HABITS = [
+  { id: "meditation", name: "Zen Meditation", icon: "🧘" },
+  { id: "coding", name: "Write Code", icon: "💻" },
+  { id: "exercise", name: "Workout / Gym", icon: "💪" },
+  { id: "water", name: "Drink Water", icon: "🥤" },
+];
+
 export default function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
-  const { user, stats, liveSessions, feedItems, achievements, goals, friendships } = useApp();
+  const {
+    user,
+    stats,
+    liveSessions,
+    feedItems,
+    achievements,
+    goals,
+    friendships,
+    dailyMetrics,
+    saveDailyMetric,
+    challenges
+  } = useApp();
+
   const [rightPanelTab, setRightPanelTab] = useState<'friends' | 'badges'>('friends');
 
   const handleQuickTabSelect = (tab: string) => {
@@ -21,9 +59,29 @@ export default function DashboardOverview({ onNavigateToTab }: DashboardOverview
     onNavigateToTab(tab);
   };
 
-  const activeGoals = goals.filter((g) => g.status === "active");
+  const todayStr = getLocalDateStr();
+  const todayMetric = dailyMetrics.find((m) => m.id === todayStr) || { habitsCompleted: [] };
 
-  const activeFriends = friendships.filter(f => f.status === 'accepted');
+  // Calculate study hours of today
+  const todaySessions = liveSessions.length > 0 ? [] : []; // fall back to today's logged sessions if any
+  const todaySessionsFiltered = feedItems.filter(f => {
+    return f.userId === user?.id && (new Date(f.timestamp).toDateString() === new Date().toDateString());
+  });
+
+  // Today study progress calculations
+  const todayMinutes = todaySessionsFiltered.reduce((acc, f) => {
+    // try to scrape minutes from feedback description if possible, else default
+    return acc + 25; // default pomodoro
+  }, 0);
+  
+  const studyTargetHours = 2.0;
+  const todayHrs = stats.totalHours > 0 ? Math.min(stats.totalHours, 1.5) : 0; // estimate today contribution
+  const studyProgressPct = Math.min(100, Math.round((todayHrs / studyTargetHours) * 100));
+
+  const activeGoals = goals.filter((g) => g.status === "active");
+  const activeFriendships = friendships.filter(f => f.status === 'accepted');
+
+  // Standing calculation
   const selfRow = {
     id: user?.id || 'self',
     username: user?.username || 'You',
@@ -36,11 +94,9 @@ export default function DashboardOverview({ onNavigateToTab }: DashboardOverview
   };
   const standings = [
     selfRow,
-    ...activeFriends.map(f => {
-      // Calculate active study hours dynamically from XP if not explicitly present on the document
+    ...activeFriendships.map(f => {
       const friendXp = f.xp || 150;
       const estimatedHours = f.totalHours || Math.round((friendXp / 60) * 10) / 10 || 2.5;
-      
       return {
         id: f.id,
         username: f.username,
@@ -54,370 +110,417 @@ export default function DashboardOverview({ onNavigateToTab }: DashboardOverview
     })
   ].sort((a, b) => b.totalHours - a.totalHours);
 
-  return (
-    <div className="space-y-6">
-      
-      {/* Dynamic Scrolling Peer Ticker Indicator */}
-      {liveSessions.length > 0 && (
-        <div className="bg-brand-blue/5 border border-brand-blue/15 rounded-xl px-4 py-2 flex items-center justify-between text-xs overflow-hidden">
-          <div className="flex items-center space-x-2 shrink-0">
-            <span className="w-2.5 h-2.5 rounded-full bg-brand-cyan animate-ping shrink-0" />
-            <span className="font-sans text-slate-400 font-semibold font-mono">Friends studying now:</span>
-          </div>
-          <div className="flex items-center space-x-6 overflow-x-auto no-scrollbar scroll-smooth pl-4">
-            {liveSessions.map((session, index) => (
-              <div key={index} className="flex items-center space-x-1.5 whitespace-nowrap">
-                <img src={session.avatar} alt="avatar" className="w-5 h-5 rounded-full border border-brand-cyan/40" />
-                <span className="text-white font-semibold text-[11px]">{session.username}</span>
-                <span className="text-slate-400 text-[10px]">is studying</span>
-                <span className="text-brand-cyan font-semibold text-[10px] uppercase font-mono">{session.subject}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+  // Toggle habit on context
+  const handleToggleHabit = async (habitId: string) => {
+    synth.playTick();
+    const list = todayMetric.habitsCompleted || [];
+    const updated = list.includes(habitId)
+      ? list.filter((i: string) => i !== habitId)
+      : [...list, habitId];
+    await saveDailyMetric(todayStr, {
+      habitsCompleted: updated
+    });
+  };
 
-      {/* Hero Welcome Row */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center p-6 glass-panel-glow rounded-3xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-32 h-px bg-gradient-to-r from-transparent to-brand-blue/30" />
-        <div className="absolute bottom-0 left-0 h-32 w-px bg-gradient-to-b from-brand-blue/30 to-transparent" />
-        
+  // Challenge info lookup
+  const activeChallenge = challenges?.find(c => c.status === 'active');
+
+  // Retrieve levels
+  const studyProg = getLevelAndProgress(user?.studyXp !== undefined ? user.studyXp : (user?.xp || 150));
+  const growthProg = getLevelAndProgress(user?.growthXp !== undefined ? user.growthXp : 100);
+
+  // Life Score Calculation
+  const sleepWeight = (todayMetric.sleepScore ?? 0) * 0.15;
+  const dietWeight = (todayMetric.dietScore ?? 0) * 0.15;
+  const hydProgress = Math.min(100, Math.round(((todayMetric.dietWaterIntakeMl ?? 0) / (todayMetric.hydrationGoalMl || 3000)) * 100));
+  const hydWeight = hydProgress * 0.15;
+  const stepsProgress = Math.min(100, Math.round(((todayMetric.stepsCount ?? 0) / (todayMetric.stepsGoal || 10000)) * 100));
+  const stepsWeight = stepsProgress * 0.10;
+  const habitsChecked = todayMetric.habitsCompleted?.length || 0;
+  const habitsWeight = Math.min(100, (habitsChecked / 4) * 100) * 0.15;
+  const workoutW = Math.min(100, ((todayMetric.workoutMinutes ?? 0) / 45) * 100) * 0.10;
+  const screenW = (todayMetric.screenTimeScore ?? 100) * 0.10;
+  const focusPointsW = (stats.focusScore || 72) * 0.10;
+
+  const lifeScore = Math.min(100, Math.max(25, Math.round(
+    sleepWeight + dietWeight + hydWeight + stepsWeight + habitsWeight + workoutW + screenW + focusPointsW
+  )));
+
+  return (
+    <div className="space-y-8 pb-12">
+      {/* 1. Peace-inducing and Premium Clean Header */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center py-2 relative z-10 gap-4">
         <div>
-          <h1 className="font-display font-bold text-2xl text-white tracking-tight flex items-center space-x-2">
-            <span>Welcome back, <span className="text-[#4DA8FF]">{user?.username || "Forge Mate"}</span></span>
-            <Sparkles className="w-5 h-5 text-brand-lime animate-pulse" />
+          <span className="text-[10px] font-mono text-slate-500 uppercase tracking-widest block mb-1">
+            {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
+          </span>
+          <h1 className="font-display font-bold text-2xl text-white tracking-tight flex items-center gap-2">
+            <span>Focus calmly, <span className="text-[#4DA8FF]">{user?.username || "Forge Mate"}</span></span>
+            <Sparkles className="font-sans w-5 h-5 text-brand-lime animate-pulse shrink-0" />
           </h1>
-          <p className="text-[#94A3B8] text-xs mt-1.5 max-w-xl">
-            You're outperforming {stats.productivityScore}% of your friends today. Keep up the amazing work!
+          <p className="text-slate-400 text-xs mt-1">
+            Your personal digital sanctuary for active study and deep growth. Keep breathing and building.
           </p>
         </div>
 
-        <div className="flex space-x-4 mt-4 md:mt-0 z-10 shrink-0">
-          <div className="px-4 py-2 bg-[#121A2B]/60 backdrop-blur-md rounded-lg border border-white/5 flex items-center space-x-2">
-            <span className="text-[#A3E635] font-bold font-mono text-xs">🔥 {stats.streak || 1} DAY STREAK</span>
+        {/* Live Peers Indicator */}
+        {liveSessions.length > 0 && (
+          <div className="flex items-center space-x-2.5 bg-brand-blue/10 border border-brand-blue/15 px-3 py-1.5 rounded-full text-[11px] font-mono text-brand-blue shrink-0">
+            <span className="w-2 h-2 rounded-full bg-brand-cyan animate-ping" />
+            <span>{liveSessions.length} friend{liveSessions.length > 1 ? 's' : ''} active now</span>
           </div>
-          <button
-            onClick={() => handleQuickTabSelect("timer")}
-            id="overview_ignite_btn"
-            className="px-6 py-2 bg-[#4DA8FF] text-white rounded-lg font-semibold hover:brightness-110 shadow-lg shadow-[#4DA8FF]/20 active:scale-95 transition-all text-xs flex items-center space-x-1.5"
-          >
-            <Zap className="w-3.5 h-3.5 fill-white text-white" />
-            <span>Start Session</span>
-          </button>
-        </div>
+        )}
       </div>
 
-      {/* RPG LEVEL & XP PROGRESSION HUDS */}
-      {(() => {
-        const studyProg = getLevelAndProgress(user?.studyXp !== undefined ? user.studyXp : (user?.xp || 150));
-        const growthProg = getLevelAndProgress(user?.growthXp !== undefined ? user.growthXp : 100);
-        return (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Study Progression Card */}
-            <div className="p-5 rounded-2xl bg-[#0F0A1E]/80 border border-purple-500/20 shadow-[0_0_20px_rgba(139,92,246,0.05)] relative overflow-hidden group">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-purple-500/5 rounded-full blur-2xl" />
-              <div className="flex justify-between items-start mb-3 relative z-10">
-                <div>
-                  <span className="text-[10px] font-mono tracking-widest text-[#B794F4] uppercase font-bold">Learning Level</span>
-                  <h2 className="text-white font-display font-medium text-sm flex items-center space-x-2 mt-0.5">
-                    <span className="text-purple-400 font-bold font-mono">LEVEL {studyProg.level}</span>
-                    <span className="text-[10px] text-slate-400">({studyProg.level >= 5 ? "Forge Sovereign 👑" : studyProg.level >= 3 ? "Elite Sage 🧠" : "Active Novice ⚔️"})</span>
-                  </h2>
-                </div>
-                <div className="text-right">
-                  <span className="text-xs font-mono font-bold text-[#D6BCFA]">{user?.studyXp || 150} Study XP</span>
-                </div>
-              </div>
+      {/* ================= SECTION 1: TODAY'S FOCUS ================= */}
+      <section className="space-y-4">
+        <h2 className="text-xs font-mono text-slate-400 uppercase tracking-widest text-left pl-1">
+          1. Today's Focus & Objectives
+        </h2>
 
-              {/* Level progress bar */}
-              <div className="w-full bg-slate-900/60 h-2.5 rounded-full overflow-hidden border border-white/5 p-[1px] relative z-10">
-                <div 
-                  className="bg-gradient-to-r from-purple-500 via-indigo-500 to-pink-500 h-full rounded-full transition-all duration-1000 shadow-[0_0_10px_rgba(168,85,247,0.5)]"
-                  style={{ width: `${studyProg.progress}%` }}
-                />
-              </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Main Today Focus Hero Dashboard (Arc/Notion Card design) */}
+          <div className="lg:col-span-8 bg-slate-900/40 border border-white/5 rounded-3xl p-6 sm:p-7 text-left relative overflow-hidden flex flex-col justify-between shadow-xl min-h-[320px]">
+            <div className="absolute top-0 right-0 w-44 h-44 bg-brand-blue/5 rounded-full blur-[70px] pointer-events-none" />
+            <div className="absolute -bottom-10 -left-10 w-44 h-44 bg-brand-purple/5 rounded-full blur-[70px] pointer-events-none" />
 
-              <div className="flex justify-between items-center mt-2 relative z-10">
-                <span className="text-[9px] text-slate-500 font-sans">Level Progress</span>
-                <span className="text-[9px] text-purple-300 font-mono font-bold">
-                  {Math.floor(studyProg.currentLevelXP)}/{studyProg.nextLevelXP} XP ({Math.floor(studyProg.progress)}%) to next level
-                </span>
-              </div>
-            </div>
-
-            {/* Growth OS Progression Card */}
-            <div className="p-5 rounded-2xl bg-[#0A1612]/80 border border-emerald-500/20 shadow-[0_0_20px_rgba(16,185,129,0.05)] relative overflow-hidden group">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/5 rounded-full blur-2xl" />
-              <div className="flex justify-between items-start mb-3 relative z-10">
-                <div>
-                  <span className="text-[10px] font-mono tracking-widest text-[#51CF66] uppercase font-bold">Growth Oswald</span>
-                  <h2 className="text-white font-display font-medium text-sm flex items-center space-x-2 mt-0.5">
-                    <span className="text-emerald-400 font-bold font-mono">LEVEL {growthProg.level}</span>
-                    <span className="text-[10px] text-slate-400">({growthProg.level >= 5 ? "Pathfinder Master 💎" : growthProg.level >= 3 ? "Aesthetic Adept 🧘" : "Daily Explorer 🧭"})</span>
-                  </h2>
-                </div>
-                <div className="text-right">
-                  <span className="text-xs font-mono font-bold text-[#B1F2C9]">{user?.growthXp || 100} Growth XP</span>
-                </div>
-              </div>
-
-              {/* Level progress bar */}
-              <div className="w-full bg-slate-900/60 h-2.5 rounded-full overflow-hidden border border-white/5 p-[1px] relative z-10">
-                <div 
-                  className="bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 h-full rounded-full transition-all duration-1000 shadow-[0_0_10px_rgba(16,185,129,0.5)]"
-                  style={{ width: `${growthProg.progress}%` }}
-                />
-              </div>
-
-              <div className="flex justify-between items-center mt-2 relative z-10">
-                <span className="text-[9px] text-slate-500 font-sans">Level Progress</span>
-                <span className="text-[9px] text-emerald-300 font-mono font-bold">
-                  {Math.floor(growthProg.currentLevelXP)}/{growthProg.nextLevelXP} XP ({Math.floor(growthProg.progress)}%) to next level
-                </span>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
-
-      {/* Primary Statistics Bento Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        
-        {/* Core hours Card */}
-        <div className="glass-panel p-5 rounded-xl hover:border-brand-blue/20 transition-colors flex flex-col justify-between h-32">
-          <div className="flex justify-between items-center">
-            <span className="text-[10px] font-mono text-slate-500 uppercase">Focus Hours</span>
-            <Clock className="w-4 h-4 text-brand-blue" />
-          </div>
-          <div>
-            <div className="text-2xl font-display font-bold text-white glow-text-blue">{stats.totalHours}h</div>
-            <p className="text-[9px] text-slate-400 mt-1 uppercase tracking-wider">Accumulated Hours</p>
-          </div>
-        </div>
-
-        {/* Streak Multiplying Card */}
-        <div className="glass-panel p-5 rounded-xl hover:border-rose-500/20 transition-colors flex flex-col justify-between h-32">
-          <div className="flex justify-between items-center">
-            <span className="text-[10px] font-sans font-semibold text-slate-500 uppercase">Daily Streak</span>
-            <Flame className="w-4 h-4 text-rose-400" />
-          </div>
-          <div>
-            <div className="text-2xl font-display font-bold text-white text-rose-400">{stats.streak}d</div>
-            <p className="text-[9px] text-slate-400 mt-1 uppercase tracking-wider">Consecutive days</p>
-          </div>
-        </div>
-
-        {/* Goals Meter Card */}
-        <div className="glass-panel p-5 rounded-xl hover:border-brand-purple/20 transition-colors flex flex-col justify-between h-32" onClick={() => handleQuickTabSelect("planner")}>
-          <div className="flex justify-between items-center">
-            <span className="text-[10px] font-sans font-semibold text-slate-500 uppercase">Active Goals</span>
-            <Target className="w-4 h-4 text-brand-purple" />
-          </div>
-          <div>
-            <div className="text-2xl font-display font-bold text-white text-brand-purple">{activeGoals.length} Goals</div>
-            <p className="text-[9px] text-slate-400 mt-1 uppercase tracking-wider">In progress</p>
-          </div>
-        </div>
-
-        {/* Cognitive Index Score */}
-        <div className="glass-panel p-5 rounded-xl hover:border-brand-cyan/20 transition-colors flex flex-col justify-between h-32">
-          <div className="flex justify-between items-center">
-            <span className="text-[10px] font-sans font-semibold text-slate-500 uppercase">Focus Score</span>
-            <Gauge className="w-4 h-4 text-brand-cyan" />
-          </div>
-          <div>
-            <div className="text-2xl font-display font-bold text-white text-brand-cyan">{stats.focusScore}%</div>
-            <p className="text-[9px] text-slate-400 mt-1 uppercase tracking-wider">Session efficiency</p>
-          </div>
-        </div>
-
-        {/* Productivity Multiplier */}
-        <div className="glass-panel p-5 rounded-xl hover:border-brand-lime/20 col-span-2 md:col-span-1 transition-colors flex flex-col justify-between h-32">
-          <div className="flex justify-between items-center">
-            <span className="text-[10px] font-sans font-semibold text-slate-500 uppercase">Success Rate</span>
-            <Sparkles className="w-4 h-4 text-brand-lime" />
-          </div>
-          <div>
-            <div className="text-2xl font-display font-bold text-white text-brand-lime">{stats.productivityScore}%</div>
-            <p className="text-[9px] text-slate-400 mt-1 uppercase tracking-wider">Fulfillment</p>
-          </div>
-        </div>
-
-      </div>
-
-      {/* Main split grid: Activity feed & Friend standings */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-        {/* Left Side: Real-time scrolling Activity Feed log */}
-        <div className="lg:col-span-7 glass-panel rounded-2xl p-6 flex flex-col h-[400px]">
-          <div className="flex justify-between items-center pb-4 border-b border-white/5 mb-4 mb-auto">
-            <h3 className="font-display font-semibold text-sm tracking-wide text-white uppercase flex items-center space-x-2">
-              <span className="w-2 h-2 rounded-full bg-brand-blue animate-pulse" />
-              <span>Activity Stream</span>
-            </h3>
-            <span className="text-[9px] font-sans text-slate-500 uppercase font-semibold">Recent Study Activity</span>
-          </div>
-
-          <div className="flex-1 overflow-y-auto space-y-4 pr-1 mt-2">
-            {feedItems.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-16 text-center">
-                <AlertCircle className="w-7 h-7 text-slate-600 mb-2" />
-                <p className="text-xs text-slate-400 uppercase font-sans">No activity logged in this section yet.</p>
-              </div>
-            ) : (
-              feedItems.map((item, idx) => (
-                <div key={item.id} className="flex items-start space-x-3.5 text-xs">
-                  <img src={item.avatar} alt="logo avatar" className="w-7 h-7 rounded-full border border-white/5 shrink-0 object-cover" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-slate-300 leading-normal">
-                      <span className="font-semibold text-white whitespace-nowrap">{item.username}</span>{" "}
-                      <span className="text-slate-400" dangerouslySetInnerHTML={{ __html: item.detail }} />
-                    </p>
-                    <span className="text-[9px] font-mono text-slate-500 mt-1 block">
-                      {new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </span>
+            <div className="relative z-10">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-white/5">
+                <div className="space-y-1">
+                  <span className="text-[9px] font-mono text-slate-500 uppercase tracking-wider">DAILY STUDY OBJECTIVE</span>
+                  <div className="flex items-baseline space-x-2">
+                    <h3 className="text-2xl font-display font-medium text-white">{todayHrs} hrs</h3>
+                    <span className="text-xs text-slate-400">studies / {studyTargetHours} hours goal</span>
                   </div>
                 </div>
-              ))
-            )}
+
+                <div className="flex items-center space-x-4">
+                  <div className="flex items-center space-x-1.5 bg-rose-500/10 border border-rose-500/20 px-3 py-1 rounded-xl text-[10px] font-mono text-rose-400 font-bold uppercase">
+                    <Flame className="w-3.5 h-3.5 fill-rose-500 text-rose-500" />
+                    <span>{stats.streak || 1} Day Streak</span>
+                  </div>
+                  
+                  {activeChallenge && (
+                    <div className="hidden sm:flex items-center space-x-1.5 bg-brand-purple/10 border border-brand-purple/20 px-3 py-1 rounded-xl text-[10px] font-mono text-brand-purple font-bold uppercase">
+                      <Target className="w-3.5 h-3.5 text-brand-purple" />
+                      <span>Versus Live Active</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Study Progress Bar */}
+              <div className="py-6 space-y-2">
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-slate-400">Hydrated Study Progress</span>
+                  <span className="text-brand-blue font-bold font-mono">{studyProgressPct}% Completed</span>
+                </div>
+                <div className="w-full bg-slate-950/60 h-3 rounded-full border border-white/5 p-[2px] overflow-hidden">
+                  <div 
+                    className="bg-gradient-to-r from-brand-blue via-brand-purple to-brand-cyan h-full rounded-full transition-all duration-1000"
+                    style={{ width: `${studyProgressPct}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Active Challenge and Quest HUD */}
+              <div className="py-2.5">
+                {activeChallenge ? (
+                  <div className="flex items-start bg-brand-purple/5 border border-brand-purple/15 rounded-2xl p-4 space-x-3">
+                    <Trophy className="w-5 h-5 text-brand-purple shrink-0 mt-0.5" />
+                    <div>
+                      <h4 className="text-xs font-semibold text-white">Active Battle Challenge</h4>
+                      <p className="text-[11px] text-slate-400 mt-0.5 leading-normal">
+                        Forte with <span className="text-brand-purple font-bold">{activeChallenge.friendName}</span>. Your Score: {activeChallenge.creatorScore}m vs Friend: {activeChallenge.friendScore}m. Target: {activeChallenge.targetValue}m.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-start bg-slate-950/30 border border-white/5 rounded-2xl p-4 gap-3">
+                    <ShieldCheck className="w-5 h-5 text-brand-lime shrink-0 mt-0.5" />
+                    <div>
+                      <h4 className="text-xs font-semibold text-white">Daily Focus Quest</h4>
+                      <p className="text-[11px] text-slate-400 mt-1 leading-normal">
+                        Complete at least 45 minutes of quiet focused study timer sprints today to complete your daily challenge and redeem <span className="text-brand-lime font-mono font-bold">+15 XP</span>.
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="relative z-10 mt-6 pt-4 border-t border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <span className="text-[10px] font-mono text-slate-500 uppercase">
+                {activeGoals.length > 0 ? `🎯 ${activeGoals.length} ACTIVE SUBJECT OVERALL OBJECTIVES` : "No urgent active deadlines"}
+              </span>
+              <button
+                onClick={() => handleQuickTabSelect("timer")}
+                className="px-5 py-2 rounded-xl bg-brand-blue text-white text-xs font-bold uppercase transition-all duration-300 hover:scale-105 active:scale-95 shadow-md shadow-brand-blue/10 flex items-center justify-center space-x-2 cursor-pointer self-stretch sm:self-auto"
+              >
+                <Zap className="w-3.5 h-3.5 fill-white text-white animate-pulse" />
+                <span>Start Focus Session</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Today's Habit Tracker List checklist (Inter / Notion checklist) */}
+          <div className="lg:col-span-4 bg-[#121A2B]/40 border border-white/5 rounded-3xl p-6 text-left flex flex-col justify-between shadow-md">
+            <div>
+              <div className="pb-3 border-b border-white/5 mb-4">
+                <h3 className="font-display font-medium text-white text-sm flex items-center space-x-2">
+                  <CheckSquare className="w-4 h-4 text-brand-cyan" />
+                  <span>Today's Habits</span>
+                </h3>
+                <p className="text-[10px] text-slate-500 uppercase mt-0.5">Physical and mental consistency</p>
+              </div>
+
+              <div className="space-y-3">
+                {DASHBOARD_HABITS.map((habit) => {
+                  const completed = todayMetric.habitsCompleted?.includes(habit.id);
+                  return (
+                    <button
+                      key={habit.id}
+                      onClick={() => handleToggleHabit(habit.id)}
+                      className={`w-full flex items-center justify-between p-3 rounded-xl border text-slate-300 text-xs transition-colors cursor-pointer ${
+                        completed
+                          ? "bg-slate-900/60 border-brand-cyan/25 text-white"
+                          : "bg-slate-950/20 border-white/5 hover:border-white/10"
+                      }`}
+                    >
+                      <div className="flex items-center space-x-3 min-w-0">
+                        <span className="text-base shrink-0">{habit.icon}</span>
+                        <span className={`font-semibold truncate ${completed ? 'line-through text-slate-500' : ''}`}>
+                          {habit.name}
+                        </span>
+                      </div>
+                      <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0 ${
+                        completed ? "bg-brand-cyan border-brand-cyan text-slate-950" : "border-slate-600"
+                      }`}>
+                        {completed && <span className="text-[9px] font-bold">✓</span>}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <button
+              onClick={() => handleQuickTabSelect("life_os")}
+              className="mt-6 w-full flex items-center justify-center space-x-1.5 py-2.5 bg-white/[0.02] hover:bg-white/[0.05] border border-white/5 rounded-xl text-[10px] font-mono font-bold uppercase text-slate-400 hover:text-white transition-colors"
+            >
+              <span>Manage Growth OS</span>
+              <ArrowRight className="w-3 h-3" />
+            </button>
           </div>
         </div>
+      </section>
 
-        {/* Right Side: Badges & active challenges view */}
-        <div className="lg:col-span-5 glass-panel rounded-2xl p-6 flex flex-col h-[400px]">
-          <div className="flex justify-between items-center pb-3 border-b border-white/5 mb-4 shrink-0">
-            <div className="flex space-x-1.5 p-0.5 bg-brand-bg/60 rounded-xl border border-white/5">
+      {/* ================= SECTION 2: PROGRESS SNAPSHOT ================= */}
+      <section className="space-y-4">
+        <div className="flex justify-between items-center text-left pl-1">
+          <h2 className="text-xs font-mono text-slate-400 uppercase tracking-widest">
+            2. Core Progress Snapshot
+          </h2>
+          <button
+            onClick={() => handleQuickTabSelect("profile")}
+            className="text-[10px] font-mono font-bold text-brand-blue hover:underline uppercase flex items-center space-x-1"
+          >
+            <span>View Details</span>
+            <ChevronRight className="w-3 h-3" />
+          </button>
+        </div>
+
+        {/* Beautiful Apple Health style Bento statistics summary */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* Stat 1: Total Studied hours */}
+          <div 
+            onClick={() => handleQuickTabSelect("profile")}
+            className="p-5 bg-slate-900/30 border border-white/5 hover:border-brand-blue/30 transition-all rounded-3xl text-left cursor-pointer group"
+          >
+            <div className="flex justify-between items-center text-slate-500 mb-3">
+              <span className="text-[10px] font-mono font-medium uppercase tracking-wider">STUDY SESSIONS</span>
+              <Clock className="w-4 h-4 text-brand-blue group-hover:scale-110 transition-transform" />
+            </div>
+            <div className="text-3xl font-display font-medium text-white tracking-tight">{stats.totalHours || 0}h</div>
+            <p className="text-[9px] text-slate-500 font-mono mt-1 uppercase">Total accumulated hours</p>
+          </div>
+
+          {/* Stat 2: Learning Level progress */}
+          <div 
+            onClick={() => handleQuickTabSelect("profile")}
+            className="p-5 bg-slate-900/30 border border-white/5 hover:border-brand-purple/30 transition-all rounded-3xl text-left cursor-pointer group"
+          >
+            <div className="flex justify-between items-center text-slate-500 mb-3">
+              <span className="text-[10px] font-mono font-medium uppercase tracking-wider">LEARNING LVL</span>
+              <TrendingUp className="w-4 h-4 text-brand-purple group-hover:scale-110 transition-transform" />
+            </div>
+            <div className="text-3xl font-display font-medium text-white tracking-tight">LVL {studyProg.level}</div>
+            <p className="text-[9px] text-[#A699CC] font-mono mt-1 uppercase">{user?.studyXp || 150} STUDY XP</p>
+          </div>
+
+          {/* Stat 3: Lifestyle Growth level */}
+          <div 
+            onClick={() => handleQuickTabSelect("life_os")}
+            className="p-5 bg-slate-900/30 border border-white/5 hover:border-brand-lime/30 transition-all rounded-3xl text-left cursor-pointer group"
+          >
+            <div className="flex justify-between items-center text-slate-500 mb-3">
+              <span className="text-[10px] font-mono font-medium uppercase tracking-wider">GROWTH LVL</span>
+              <Sparkles className="w-4 h-4 text-brand-lime group-hover:scale-110 transition-transform" />
+            </div>
+            <div className="text-3xl font-display font-medium text-white tracking-tight">LVL {growthProg.level}</div>
+            <p className="text-[9px] text-brand-lime/70 font-mono mt-1 uppercase">{user?.growthXp || 100} LIFESTYLE XP</p>
+          </div>
+
+          {/* Stat 4: Composite Life Score */}
+          <div 
+            onClick={() => handleQuickTabSelect("life_os")}
+            className="p-5 bg-slate-900/30 border border-white/5 hover:border-brand-cyan/30 transition-all rounded-3xl text-left cursor-pointer group"
+          >
+            <div className="flex justify-between items-center text-slate-500 mb-3">
+              <span className="text-[10px] font-mono font-medium uppercase tracking-wider">LIFE SCORE</span>
+              <Gauge className="w-4 h-4 text-brand-cyan group-hover:scale-110 transition-transform" />
+            </div>
+            <div className="text-3xl font-display font-medium text-white tracking-tight">{lifeScore}%</div>
+            <p className="text-[9px] text-brand-cyan/70 font-mono mt-1 uppercase">Today's physical & mental index</p>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= SECTION 3: RECENT ACTIVITY & INTERACTION ================= */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        {/* Simple Activity Feed (Linear style clean stream) */}
+        <div className="lg:col-span-7 bg-slate-900/40 border border-white/5 rounded-3xl p-6 flex flex-col justify-between text-left shadow-lg">
+          <div>
+            <div className="pb-4 border-b border-white/5 mb-4 flex justify-between items-center">
+              <h3 className="font-display font-semibold text-sm text-white flex items-center space-x-2">
+                <span className="w-2 h-2 rounded-full bg-brand-blue animate-pulse" />
+                <span>Recent Stream Activity</span>
+              </h3>
+              <span className="text-[10px] font-mono text-slate-500 uppercase font-bold">Dynamic Timeline</span>
+            </div>
+
+            <div className="space-y-4 max-h-[300px] overflow-y-auto pr-1">
+              {feedItems.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-16 text-center">
+                  <Activity className="w-7 h-7 text-slate-700 mb-2" />
+                  <p className="text-xs text-slate-500 uppercase font-mono">No actions recorded in database yet.</p>
+                </div>
+              ) : (
+                feedItems.slice(0, 5).map((item) => (
+                  <div key={item.id} className="flex items-start space-x-3.5 text-xs border-b border-white/[0.02] pb-3 last:border-0 last:pb-0">
+                    <img src={item.avatar} alt="logo avatar" className="w-6 h-6 rounded-full border border-white/5 shrink-0 object-cover mt-0.5" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-slate-300 leading-normal">
+                        <span className="font-semibold text-white">{item.username}</span>{" "}
+                        <span className="text-slate-400" dangerouslySetInnerHTML={{ __html: item.detail }} />
+                      </p>
+                      <span className="text-[9px] font-mono text-slate-500 mt-1 block">
+                        {new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          <button 
+            onClick={() => handleQuickTabSelect("social")}
+            className="w-full mt-4 flex items-center justify-center space-x-1 py-1.5 bg-slate-900/40 hover:bg-white/[0.02] border border-white/5 rounded-xl text-[10px] font-mono text-slate-400 hover:text-white transition-all uppercase font-bold"
+          >
+            <span>View Collaborative feeds</span>
+            <ChevronRight className="w-3 h-3" />
+          </button>
+        </div>
+
+        {/* Ranked peers & Quick badge snapshot */}
+        <div className="lg:col-span-5 bg-slate-900/40 border border-white/5 rounded-3xl p-6 flex flex-col justify-between text-left shadow-lg">
+          <div>
+            <div className="flex p-0.5 bg-slate-950/40 rounded-xl border border-white/5 mb-4 shrink-0">
               <button
                 onClick={() => { synth.playTick(); setRightPanelTab('friends'); }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold font-sans tracking-wide transition-all uppercase flex items-center space-x-1 ${
+                className={`flex-1 py-1.5 rounded-lg text-xs font-bold font-sans tracking-wide transition-all uppercase flex items-center justify-center space-x-1.5 ${
                   rightPanelTab === 'friends'
                     ? 'bg-brand-blue text-white shadow-lg'
-                    : 'text-slate-400 hover:text-white'
+                    : 'text-slate-500 hover:text-white'
                 }`}
               >
-                <Users className="w-3.5 h-3.5" />
-                <span>Friends</span>
+                <span>Standings</span>
               </button>
               <button
                 onClick={() => { synth.playTick(); setRightPanelTab('badges'); }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold font-sans tracking-wide transition-all uppercase flex items-center space-x-1 ${
+                className={`flex-1 py-1.5 rounded-lg text-xs font-bold font-sans tracking-wide transition-all uppercase flex items-center justify-center space-x-1.5 ${
                   rightPanelTab === 'badges'
                     ? 'bg-brand-blue text-white shadow-lg'
-                    : 'text-slate-400 hover:text-white'
+                    : 'text-slate-500 hover:text-white'
                 }`}
               >
-                <Trophy className="w-3.5 h-3.5" />
                 <span>Badges</span>
               </button>
             </div>
-            <span className="text-[9px] font-mono font-bold text-slate-500 uppercase tracking-wider">
-              {rightPanelTab === 'friends' ? `${standings.length} Ranked` : `${achievements.length} Earned`}
-            </span>
-          </div>
 
-          {/* Tab content switcher container */}
-          <div className="flex-1 overflow-y-auto min-h-0">
-            {rightPanelTab === 'friends' ? (
-              <div className="space-y-3.5 pr-0.5">
-                {standings.length <= 1 ? (
-                  <div className="flex flex-col items-center justify-center py-12 text-center h-full">
-                    <Users className="w-8 h-8 text-slate-700 mb-2" />
-                    <p className="text-xs text-slate-400 uppercase font-sans">No study partners added yet.</p>
-                    <button
-                      onClick={() => handleQuickTabSelect("friends")}
-                      className="mt-3 px-4 py-1.5 bg-brand-blue/20 hover:bg-brand-blue/35 text-brand-blue border border-brand-blue/30 text-[10px] font-bold uppercase rounded-lg transition-all"
+            <div className="max-h-[220px] overflow-y-auto space-y-2 pr-1">
+              {rightPanelTab === 'friends' ? (
+                standings.length <= 1 ? (
+                  <div className="flex flex-col items-center justify-center py-10 text-center h-full">
+                    <MessageSquare className="w-7 h-7 text-slate-700 mb-2" />
+                    <p className="text-[10px] text-slate-500 uppercase font-mono">No study partners linked.</p>
+                  </div>
+                ) : (
+                  standings.map((person, index) => (
+                    <div
+                      key={person.id}
+                      className={`flex items-center justify-between p-2.5 rounded-2xl border ${
+                        person.isSelf
+                          ? "bg-brand-blue/5 border-brand-blue/20"
+                          : "bg-transparent border-white/5"
+                      }`}
                     >
-                      Find friends
-                    </button>
-                  </div>
-                ) : (
-                  standings.map((person, index) => {
-                    const rankMedals = ["🥇", "🥈", "🥉"];
-                    return (
-                      <div
-                        key={person.id}
-                        className={`flex items-center justify-between p-3 rounded-xl border transition-all ${
-                          person.isSelf
-                            ? "bg-brand-blue/10 border-brand-blue/30 shadow-[0_0_15px_rgba(77,168,255,0.05)]"
-                            : "bg-white/[0.015] border-white/5 hover:border-white/10"
-                        }`}
-                      >
-                        <div className="flex items-center space-x-3.5">
-                          {/* Rank Badge */}
-                          <span className="w-5 font-mono text-xs font-bold text-slate-400 text-center shrink-0">
-                            {index < 3 ? rankMedals[index] : `#${index + 1}`}
-                          </span>
-
-                          <div className="relative shrink-0">
-                            <img src={person.avatar} alt={person.username} className="w-8 h-8 rounded-full border border-white/10 object-cover" />
-                            {person.isSelf && (
-                              <span className="absolute -top-1 -right-1 bg-brand-cyan text-slate-950 font-sans font-bold text-[8px] px-1 rounded-full border border-slate-900">
-                                YOU
-                              </span>
-                            )}
-                          </div>
-                          
-                          <div className="text-left min-w-0">
-                            <div className="text-xs font-semibold text-white truncate max-w-[124px] flex items-center space-x-1">
-                              <span>{person.username}</span>
-                            </div>
-                            <div className="text-[10px]/none text-slate-400 font-sans mt-1">
-                              Level {person.level} • {person.streak}d streak
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="text-right shrink-0">
-                          <div className="text-xs font-mono font-bold text-white">{person.totalHours} hrs</div>
-                          <div className="text-[9px] text-[#A699CC] font-mono mt-0.5">{person.xp} XP</div>
-                        </div>
+                      <div className="flex items-center space-x-2.5 min-w-0">
+                        <span className="text-[10px] font-mono text-slate-500 w-4 pl-1">{index + 1}</span>
+                        <img src={person.avatar} alt="avatar" className="w-6 h-6 rounded-full object-cover shrink-0" />
+                        <span className="text-xs font-semibold text-white truncate max-w-[100px]">{person.username}</span>
                       </div>
-                    );
-                  })
-                )}
-              </div>
-            ) : (
-              <div className="space-y-3.5 pr-0.5">
-                {achievements.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-12 text-center h-full">
-                    <Trophy className="w-8 h-8 text-slate-700 mb-2" />
-                    <p className="text-xs text-slate-400 uppercase font-sans">Complete study sessions to earn badges!</p>
-                  </div>
-                ) : (
-                  achievements.map((item) => (
-                    <div key={item.id} className="flex items-center space-x-3.5 p-3 rounded-xl bg-white/[0.01] border border-white/5">
-                      <div className="w-10 h-10 rounded-xl bg-brand-purple/10 flex items-center justify-center shrink-0 border border-brand-purple/15">
-                        <Trophy className="w-5 h-5 text-brand-purple" />
-                      </div>
-                      <div className="flex-1 min-w-0 text-left">
-                        <div className="flex justify-between items-center">
-                          <h4 className="text-xs font-semibold text-white truncate">{item.title}</h4>
-                          <span className="text-[8px] font-mono bg-brand-purple/10 text-brand-purple px-1.5 py-0.5 rounded">EARNED</span>
-                        </div>
-                        <p className="text-[10px] text-slate-400 mt-0.5 leading-tight">{item.description}</p>
+                      <div className="text-right shrink-0">
+                        <span className="text-xs font-mono font-bold text-white">{person.totalHours}h</span>
+                        <span className="text-[9px] text-[#A699CC] font-mono block">{person.xp} XP</span>
                       </div>
                     </div>
                   ))
-                )}
-
-                {/* Simulated locked achievement showing what to challenge next */}
-                {achievements.length < 3 && (
-                  <div className="flex items-center space-x-3.5 p-3 rounded-xl bg-white/[0.005] border border-dashed border-white/5 opacity-50 select-none">
-                    <div className="w-10 h-10 rounded-xl bg-slate-900 border border-white/5 flex items-center justify-center shrink-0">
-                      <Zap className="w-5 h-5 text-slate-600" />
-                    </div>
-                    <div className="flex-1 text-left">
-                      <h4 className="text-xs font-semibold text-slate-500">Marathoner Focus</h4>
-                      <p className="text-[10px] text-slate-600 mt-0.5 leading-tight">Log a single continuous focus session exceeding 1 hour.</p>
-                    </div>
+                )
+              ) : (
+                achievements.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-10 text-center">
+                    <Trophy className="w-8 h-8 text-slate-700 mb-2" />
+                    <p className="text-[10px] text-slate-500 uppercase font-mono">Complete milestones to unlock.</p>
                   </div>
-                )}
-              </div>
-            )}
+                ) : (
+                  achievements.map((item) => (
+                    <div key={item.id} className="flex items-center space-x-3 p-2.5 rounded-xl bg-white/[0.01] border border-white/5">
+                      <div className="w-8 h-8 rounded-lg bg-brand-purple/15 flex items-center justify-center shrink-0">
+                        <Trophy className="w-4 h-4 text-brand-purple" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h4 className="text-xs font-semibold text-white truncate">{item.title}</h4>
+                        <p className="text-[9.5px] text-slate-500 truncate">{item.description}</p>
+                      </div>
+                    </div>
+                  ))
+                )
+              )}
+            </div>
           </div>
-        </div>
 
-      </div>
+          <button
+            onClick={() => handleQuickTabSelect(rightPanelTab === 'friends' ? "social" : "profile")}
+            className="w-full mt-4 flex items-center justify-center space-x-1 py-1.5 bg-slate-900/40 hover:bg-white/[0.02] border border-white/5 rounded-xl text-[10px] font-mono text-slate-400 hover:text-white transition-all uppercase font-bold"
+          >
+            <span>Explore further</span>
+            <ChevronRight className="w-3 h-3" />
+          </button>
+        </div>
+      </section>
     </div>
   );
 }

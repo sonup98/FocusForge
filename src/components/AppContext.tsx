@@ -602,6 +602,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       goalsCount: activeGoalsCount,
       focusScore,
       productivityScore,
+      xp: user?.xp || 150,
     }));
   }, [sessions, goals, user, token]);
 

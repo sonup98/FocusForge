@@ -23,7 +23,14 @@ import {
   BookOpenCheck,
   History,
   Timer,
-  Trash2
+  Trash2,
+  Droplet,
+  Footprints,
+  Moon,
+  CheckSquare,
+  Activity,
+  Check,
+  X
 } from "lucide-react";
 
 interface TopicStat {
@@ -35,9 +42,10 @@ interface TopicStat {
 }
 
 export default function AnalyticsPanel() {
-  const { user, sessions, subjects, deleteSession } = useApp();
+  const { user, sessions, subjects, deleteSession, dailyMetrics } = useApp();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState("all");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   // Format seconds into elegant text representation
   const formatSecondsToReadable = (totalSec: number) => {
@@ -155,6 +163,55 @@ export default function AnalyticsPanel() {
   const trendData = getWeeklyTrendData();
   const subjectDistribution = getSubjectData();
   const allTopicStats = getTopicStats();
+
+  // Process averages for Life OS panel
+  const getLifeAverages = () => {
+    if (!dailyMetrics || dailyMetrics.length === 0) {
+      return { avgSleep: 0, avgHydration: 0, avgSteps: 0, totalHabits: 0, topHabit: "None" };
+    }
+
+    let sleepSum = 0;
+    let sleepCount = 0;
+    let hydrationSum = 0;
+    let hydrationCount = 0;
+    let stepsSum = 0;
+    let stepsCount = 0;
+    let habitsTotal = 0;
+    const habitFreq: Record<string, number> = {};
+
+    dailyMetrics.forEach((m) => {
+      if (typeof m.sleepDuration === 'number' && m.sleepDuration > 0) {
+        sleepSum += m.sleepDuration;
+        sleepCount++;
+      }
+      if (typeof m.dietWaterIntakeMl === 'number') {
+        hydrationSum += m.dietWaterIntakeMl;
+        hydrationCount++;
+      }
+      if (typeof m.stepsCount === 'number') {
+        stepsSum += m.stepsCount;
+        stepsCount++;
+      }
+      if (Array.isArray(m.habitsCompleted)) {
+        habitsTotal += m.habitsCompleted.length;
+        m.habitsCompleted.forEach((hId: string) => {
+          habitFreq[hId] = (habitFreq[hId] || 0) + 1;
+        });
+      }
+    });
+
+    const topHabit = Object.entries(habitFreq).sort((a, b) => b[1] - a[1])[0]?.[0]?.replace(/_/g, " ") || "No habits logged yet";
+
+    return {
+      avgSleep: sleepCount > 0 ? Number((sleepSum / sleepCount).toFixed(1)) : 0,
+      avgHydration: hydrationCount > 0 ? Math.round(hydrationSum / hydrationCount) : 0,
+      avgSteps: stepsCount > 0 ? Math.round(stepsSum / stepsCount) : 0,
+      totalHabits: habitsTotal,
+      topHabit,
+    };
+  };
+
+  const lifeAverages = getLifeAverages();
 
   // Filter topics based on search criteria and subject selection
   const filteredTopicStats = allTopicStats.filter((t) => {
@@ -556,6 +613,71 @@ export default function AnalyticsPanel() {
         )}
       </div>
 
+      {/* 🌱 PREMIUM LIFE OS GROWTH HIGHLIGHTS */}
+      <div className="glass-panel rounded-2xl p-6 border border-white/5 space-y-4 shadow-xl text-left bg-gradient-to-br from-[#0c1322] via-[#0d1424] to-[#0e1628]">
+        <div>
+          <h3 className="text-sm font-display font-bold uppercase tracking-wider text-brand-cyan flex items-center space-x-2">
+            <Activity className="w-5 h-5 text-brand-cyan animate-pulse" />
+            <span>Aggregate Growth & Life OS Metrics</span>
+          </h3>
+          <p className="text-[10px] text-slate-500 mt-1">
+            Historical aggregate data computed across your archived daily lifestyle tracker logs retrieved in real-time from Google Firebase Firestore.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+          
+          {/* Average sleep */}
+          <div className="bg-[#121A2B]/40 border border-white/[0.03] p-4 rounded-xl flex flex-col justify-between space-y-2">
+            <div className="flex justify-between items-start">
+              <div>
+                <p className="text-[9px] font-mono text-slate-500 uppercase tracking-widest">Avg Sleep Rest</p>
+                <h4 className="text-xl font-display font-bold text-white mt-1">{lifeAverages.avgSleep} hrs</h4>
+              </div>
+              <Moon className="w-4 h-4 text-indigo-400" />
+            </div>
+            <p className="text-[8px] font-mono text-slate-500 uppercase">Sleep average duration</p>
+          </div>
+
+          {/* Average daily hydration */}
+          <div className="bg-[#121A2B]/40 border border-white/[0.03] p-4 rounded-xl flex flex-col justify-between space-y-2">
+            <div className="flex justify-between items-start">
+              <div>
+                <p className="text-[9px] font-mono text-slate-500 uppercase tracking-widest">Avg daily hydration</p>
+                <h4 className="text-xl font-display font-bold text-white mt-1">{lifeAverages.avgHydration} ml</h4>
+              </div>
+              <Droplet className="w-4 h-4 text-brand-blue" />
+            </div>
+            <p className="text-[8px] font-mono text-slate-500 uppercase">Water logged daily</p>
+          </div>
+
+          {/* Average steps */}
+          <div className="bg-[#121A2B]/40 border border-white/[0.03] p-4 rounded-xl flex flex-col justify-between space-y-2">
+            <div className="flex justify-between items-start">
+              <div>
+                <p className="text-[9px] font-mono text-slate-500 uppercase tracking-widest">Avg daily steps</p>
+                <h4 className="text-xl font-display font-bold text-white mt-1">{lifeAverages.avgSteps.toLocaleString()} steps</h4>
+              </div>
+              <Footprints className="w-4 h-4 text-[#A3E635]" />
+            </div>
+            <p className="text-[8px] font-mono text-slate-500 uppercase">Movement step levels</p>
+          </div>
+
+          {/* Top Habit and Total complete */}
+          <div className="bg-[#121A2B]/40 border border-[#A3E635]/10 p-4 rounded-xl flex flex-col justify-between space-y-2">
+            <div className="flex justify-between items-start">
+              <div>
+                <p className="text-[9px] font-mono text-slate-500 uppercase tracking-widest">Habit Mastery</p>
+                <h4 className="text-xs font-bold text-white mt-1 uppercase max-h-8 overflow-hidden truncate" title={lifeAverages.topHabit}>{lifeAverages.topHabit}</h4>
+              </div>
+              <CheckSquare className="w-4 h-4 text-emerald-400" />
+            </div>
+            <p className="text-[8px] font-mono text-slate-500 uppercase">Total Completed: <span className="text-emerald-400 font-bold">{lifeAverages.totalHabits} times</span></p>
+          </div>
+
+        </div>
+      </div>
+
       {/* PERSISTENT FOCUS SPRINT LEDGER */}
       <div className="glass-panel rounded-2xl p-6 border border-white/5 space-y-4 shadow-xl text-left">
         <div>
@@ -603,17 +725,38 @@ export default function AnalyticsPanel() {
                       <p className="text-[8px] font-mono text-slate-500 uppercase tracking-wider">{sess.type || 'study'}</p>
                     </div>
 
-                    <button
-                      onClick={() => {
-                        if (confirm(`Are you sure you want to delete "${sess.topic || 'Untitled Focus session'}" session? This will modify your stats.`)) {
-                          deleteSession(sess.id);
-                        }
-                      }}
-                      className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 hover:text-red-300 transition-colors cursor-pointer"
-                      title="Delete log record"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    {confirmDeleteId === sess.id ? (
+                      <div className="flex items-center space-x-1.5 bg-red-950/40 border border-red-500/30 px-2 py-0.5 rounded-lg animate-fadeIn">
+                        <span className="text-[9px] text-red-400 font-mono font-bold uppercase tracking-wider whitespace-nowrap mr-1">Confirm?</span>
+                        <button
+                          onClick={() => {
+                            deleteSession(sess.id);
+                            setConfirmDeleteId(null);
+                          }}
+                          className="p-1 rounded bg-red-600 hover:bg-red-500 text-white transition-all cursor-pointer shadow-sm hover:scale-105 active:scale-95"
+                          title="Confirm Delete"
+                        >
+                          <Check className="w-2.5 h-2.5" />
+                        </button>
+                        <button
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all cursor-pointer shadow-sm hover:scale-105 active:scale-95"
+                          title="Cancel"
+                        >
+                          <X className="w-2.5 h-2.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => {
+                          setConfirmDeleteId(sess.id);
+                        }}
+                        className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 hover:text-red-300 transition-colors cursor-pointer"
+                        title="Delete log record"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               );
