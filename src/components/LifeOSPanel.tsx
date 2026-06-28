@@ -28,23 +28,18 @@ import {
   Trash2,
   ShieldCheck,
   ChevronRight,
+  ChevronLeft,
   TrendingUp,
   Award,
   Crown,
   Sparkles,
-  Info
+  Info,
+  Calendar,
+  X,
+  Check,
+  Eye,
+  Settings
 } from "lucide-react";
-import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  Tooltip,
-  BarChart,
-  Bar,
-  Cell
-} from "recharts";
 import { synth } from "../utils";
 
 const STUDY_CLUBS = [
@@ -160,7 +155,7 @@ export default function LifeOSPanel() {
     });
   };
 
-  // Screening Time loggers
+  // Screen Time local states
   const [socialMin, setSocialMin] = useState<number>(activeMetric.screenTimeSocial ?? 0);
   const [entMin, setEntMin] = useState<number>(activeMetric.screenTimeEnt ?? 0);
   const [prodMin, setProdMin] = useState<number>(activeMetric.screenTimeProd ?? 0);
@@ -281,10 +276,9 @@ export default function LifeOSPanel() {
     setReportLoading(true);
     synth.playAchievement();
     setTimeout(() => {
-      // Mock Wrapped format
       setWeeklyReport({
-        weekRange: "May 26 – Jun 02",
-        lifeScore: 82,
+        weekRange: "Current Analysis",
+        lifeScore: flagLifeScore,
         studyHours: stats.totalHours || 6,
         sleepAverage: 7.7,
         hydrationConsistency: "88%",
@@ -292,14 +286,13 @@ export default function LifeOSPanel() {
         bestMood: "Excellent (Morning)",
         unlockedAchievement: "Aura of Discipline (unlocked)",
         burnoutRisk: "Low (Energy balances intact)",
-        improvementArea: "Incorporate regular micro-stretches during your 50-minute coding sprints."
+        improvementArea: "Incorporate regular micro-stretches during your active study sprints."
       });
       setReportLoading(false);
-    }, 1500);
+    }, 1200);
   };
 
   // Calculations for Life Score
-  // Calculated from Sleep, Diet checkmarks, Hydration progress, Mood check-in, Habit check-in, Workout duration, Steps count, Deep Work duration
   const sleepWeight = (activeMetric.sleepScore ?? 0) * 0.15;
   const dietWeight = (activeMetric.dietScore ?? 0) * 0.15;
   
@@ -336,17 +329,6 @@ export default function LifeOSPanel() {
   const userGroups = (user as any)?.groups as string[] | undefined || [];
   const accPartner = (user as any)?.accountabilityPartner as { name: string; status: 'active' | 'none'; streak: number } | undefined;
 
-  // Chart data generators
-  const analyticsData = [
-    { name: "Mon", study: 45, sleep: 7.2, water: 2200, mood: 75, energy: 80 },
-    { name: "Tue", study: 120, sleep: 8.0, water: 3000, mood: 90, energy: 88 },
-    { name: "Wed", study: 90, sleep: 6.5, water: 1800, mood: 70, energy: 60 },
-    { name: "Thu", study: 180, sleep: 7.8, water: 3100, mood: 85, energy: 85 },
-    { name: "Fri", study: 160, sleep: 7.5, water: 2800, mood: 80, energy: 80 },
-    { name: "Sat", study: 240, sleep: 8.3, water: 3300, mood: 95, energy: 95 },
-    { name: "Sun", study: 75, sleep: 8.5, water: 3000, mood: 90, energy: 90 },
-  ];
-
   // Daily quest checklist
   const quests: DailyQuest[] = [
     { id: "q1", text: "Study focus segment exceeding 45 mins", type: "study", targetValue: 45, currentValue: Math.round(studyHours * 60), completed: studyHours * 60 >= 45, xpReward: 15 },
@@ -356,7 +338,6 @@ export default function LifeOSPanel() {
   ];
 
   // Competitive rank systems
-  // Bronze -> Silver -> Gold -> Platinum -> Diamond -> Master -> Legend
   const getLeagueSystem = (xp: number) => {
     if (xp >= 12000) return { name: "Legend", color: "text-amber-300 border-amber-300/40 bg-amber-500/10", icon: "👑" };
     if (xp >= 8000) return { name: "Master", color: "text-red-400 border-red-400/40 bg-red-500/10", icon: "🌋" };
@@ -369,46 +350,71 @@ export default function LifeOSPanel() {
 
   const userLeague = getLeagueSystem(user?.xp || 150);
 
+  // Quick helper to move dates
+  const shiftDate = (days: number) => {
+    synth.playTick();
+    const current = new Date(selectedDate);
+    current.setDate(current.getDate() + days);
+    setSelectedDate(current.toISOString().split('T')[0]);
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-12">
       
-      {/* Centered Premium Title Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between pb-4 border-b border-white/5 space-y-3 md:space-y-0">
+      {/* ================= HEADER AND NAVIGATION ================= */}
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between pb-4 border-b border-white/5 space-y-4 md:space-y-0 text-left">
         <div>
-          <h2 className="text-xl font-display font-bold tracking-tight text-white flex items-center space-x-2">
-            <Compass className="w-5 h-5 text-brand-blue" />
-            <span>Growth OS & Life RPG</span>
+          <span className="text-[10px] font-mono text-slate-500 uppercase tracking-widest block mb-0.5">LIFESTYLE & COMPANION ENGINE</span>
+          <h2 className="text-xl font-display font-medium text-white flex items-center gap-2">
+            <span>Growth OS</span>
+            <span className="text-xs font-mono font-bold text-[#A3E635] bg-[#A3E635]/10 border border-[#A3E635]/20 px-2.5 py-0.5 rounded-full">
+              Level {healthLevel}
+            </span>
           </h2>
-          <p className="text-[10px] text-slate-400 uppercase tracking-widest font-mono mt-1">
-            Improve sleep, health, discipline & focus daily
-          </p>
         </div>
 
-        {/* Date Selection Control & League Medal */}
-        <div className="flex items-center space-x-2.5">
-          <div className={`px-3 py-1.5 rounded-xl border flex items-center space-x-2 text-xs font-bold font-sans ${userLeague.color}`}>
+        {/* Calendar and League Selection */}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className={`px-3 py-1.5 rounded-2xl border flex items-center space-x-2 text-xs font-bold font-sans ${userLeague.color}`}>
             <span>{userLeague.icon}</span>
-            <span>League: {userLeague.name}</span>
+            <span>{userLeague.name}</span>
           </div>
 
-          <div className="flex items-center bg-brand-bg border border-white/5 rounded-xl p-1 shrink-0">
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="bg-transparent border-0 text-white font-sans text-xs focus:ring-0 cursor-pointer"
-            />
+          <div className="flex items-center bg-slate-900/60 border border-white/5 rounded-2xl p-1 shrink-0">
+            <button 
+              onClick={() => shiftDate(-1)}
+              className="p-1 hover:bg-white/5 rounded-lg text-slate-400 hover:text-white transition-colors cursor-pointer"
+              title="Previous Day"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <div className="relative flex items-center px-2 text-xs font-medium text-white">
+              <Calendar className="w-3.5 h-3.5 text-brand-blue mr-2 shrink-0" />
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                className="bg-transparent border-0 text-white font-sans text-xs focus:ring-0 cursor-pointer w-24 outline-none"
+              />
+            </div>
+            <button 
+              onClick={() => shiftDate(1)}
+              className="p-1 hover:bg-white/5 rounded-lg text-slate-400 hover:text-white transition-colors cursor-pointer"
+              title="Next Day"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
           </div>
         </div>
       </div>
 
-      {/* Primary Life OS internal Sub-Navigation menu tabs */}
-      <div className="grid grid-cols-5 gap-1.5 p-1 bg-white/[0.01] border border-white/5 rounded-2xl shrink-0">
+      {/* ================= PRIMARY NAVIGATION TABS (Progressive Disclosure) ================= */}
+      <div className="flex overflow-x-auto p-1 bg-slate-950/40 border border-white/5 rounded-2xl scrollbar-none">
         {[
-          { id: 'dashboard', label: 'Overviews', icon: Compass },
+          { id: 'dashboard', label: 'Overview', icon: Compass },
           { id: 'health', label: 'Life Metrics', icon: Activity },
           { id: 'habits', label: 'Habits & Quests', icon: Target },
-          { id: 'coach', label: 'AI Performance', icon: Brain },
+          { id: 'coach', label: 'AI Coach', icon: Brain },
           { id: 'social', label: 'Study Clubs', icon: Users },
         ].map((sub) => {
           const Icon = sub.icon;
@@ -417,333 +423,284 @@ export default function LifeOSPanel() {
             <button
               key={sub.id}
               onClick={() => { synth.playTick(); setActiveSubTab(sub.id as any); }}
-              className={`flex flex-col sm:flex-row items-center justify-center space-y-1 sm:space-y-0 sm:space-x-2 py-2 px-1 text-center rounded-xl transition-all font-sans uppercase font-bold tracking-wider text-[10px] sm:text-xs ${
+              className={`flex-1 min-w-[90px] flex items-center justify-center space-x-2 py-2.5 px-3 rounded-xl transition-all font-sans font-bold text-xs uppercase tracking-wide cursor-pointer ${
                 isActive
-                  ? "bg-brand-blue text-white shadow-xl shadow-brand-blue/10 border border-brand-blue/30 scale-105"
-                  : "text-slate-400 hover:text-white"
+                  ? "bg-slate-900 border border-white/10 text-white shadow-md"
+                  : "text-slate-400 hover:text-white hover:bg-white/[0.02]"
               }`}
             >
-              <Icon className="w-4 h-4 shrink-0" />
-              <span className="leading-none sm:inline-block truncate max-w-full">{sub.label}</span>
+              <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-brand-blue' : 'text-slate-500'}`} />
+              <span className="truncate">{sub.label}</span>
             </button>
           );
         })}
       </div>
 
-      {/* TAB 1: DUST DOCK OVERVIEW */}
+      {/* ================= TAB 1: OVERVIEW ================= */}
       {activeSubTab === 'dashboard' && (
-        <div className="space-y-6">
+        <div className="space-y-6 animate-fadeIn text-left">
           
-          {/* Bento-style dashboard: Flagship Life Score and separate life levels */}
-          <div className="grid grid-cols-1 lg:col-span-12 lg:grid-cols-12 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-            {/* Left Box: Flagship Neon-fused Circular Life Score indicator */}
-            <div className="lg:col-span-4 glass-panel rounded-2xl p-6 flex flex-col justify-center items-center text-center relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-[#4DA8FF]/10 rounded-full blur-[40px] pointer-events-none" />
+            {/* Circular Premium Life Score Card */}
+            <div className="lg:col-span-4 bg-slate-900/30 border border-white/5 rounded-3xl p-6 flex flex-col justify-center items-center text-center relative overflow-hidden min-h-[300px]">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-brand-blue/5 rounded-full blur-[50px] pointer-events-none" />
               
-              <h3 className="text-xs font-mono font-bold uppercase tracking-widest text-[#4DA8FF] mb-4">Overall Life Score</h3>
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-brand-blue mb-4">COMPOSITE LIFE SCORE</span>
 
-              {/* Glowing circular outer dial */}
+              {/* Minimal Pristine SVG Outer Dial */}
               <div className="relative w-36 h-36 flex items-center justify-center shrink-0">
                 <svg className="w-full h-full transform -rotate-90" viewBox="0 0 120 120">
-                  {/* Background track circle */}
-                  <circle cx="60" cy="60" r="48" className="stroke-white/5 fill-none" strokeWidth="6" />
-                  {/* Glowing progress track Circle */}
+                  <circle cx="60" cy="60" r="48" className="stroke-white/[0.03] fill-none" strokeWidth="4" />
                   <circle
                     cx="60"
                     cy="60"
                     r="48"
-                    className="stroke-[#4DA8FF] fill-none transition-all duration-1000"
-                    strokeWidth="6"
+                    className="stroke-brand-blue fill-none transition-all duration-1000"
+                    strokeWidth="4"
                     strokeDasharray={2 * Math.PI * 48}
                     strokeDashoffset={2 * Math.PI * 48 * (1 - flagLifeScore / 100)}
                     strokeLinecap="round"
-                    style={{ filter: "drop-shadow(0 0 6px rgba(77, 168, 255, 0.4))" }}
                   />
                 </svg>
 
-                {/* Score value centered overlay */}
                 <div className="absolute flex flex-col items-center">
-                  <span className="text-4xl font-display font-bold text-white tracking-widest">{flagLifeScore}</span>
-                  <span className="text-[10px] font-mono text-slate-500 uppercase tracking-widest leading-none mt-1">Index</span>
+                  <span className="text-4xl font-display font-medium text-white tracking-tight">{flagLifeScore}%</span>
+                  <span className="text-[9px] font-mono text-slate-500 uppercase tracking-widest leading-none mt-1">LIFESTYLE INDEX</span>
                 </div>
               </div>
 
-              {/* Status commentary */}
-              <p className="text-xs text-slate-400 font-sans mt-5 max-w-[210px] leading-relaxed">
-                {flagLifeScore >= 80 ? "🔥 Exceptional! Your health, focus and consistency levels are synced perfectly!" : 
-                 flagLifeScore >= 60 ? "💪 Positive stability. Try logging water intake or workout time to push past 80!" : 
-                 "⚠️ Low optimization state. Your brain processes learning significantly faster with proper rest and hydration."}
+              <p className="text-xs text-slate-400 mt-5 max-w-[220px] leading-relaxed">
+                {flagLifeScore >= 80 ? "Exceptional equilibrium. Your hydration, rest cycles, and study timers are synchronized perfectly today." : 
+                 flagLifeScore >= 60 ? "Stable performance. Log some more water intake or steps to optimize your cognitive capacity." : 
+                 "Low optimization state. Brain processing slows significantly without proper rest or systemic hydration."}
               </p>
             </div>
 
-            {/* Right Box: RPG levels indicators */}
-            <div className="lg:col-span-8 glass-panel rounded-2xl p-6 space-y-4">
-              <h3 className="text-xs font-mono font-bold uppercase tracking-widest text-brand-lime text-left pb-1 border-b border-white/5">
-                RPG Progression Dimensions
-              </h3>
+            {/* RPG levels progress parameters */}
+            <div className="lg:col-span-8 bg-slate-900/30 border border-white/5 rounded-3xl p-6 space-y-4">
+              <div className="flex justify-between items-center border-b border-white/5 pb-3">
+                <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-brand-blue">
+                  RPG Progression Dimensions
+                </h3>
+                <span className="text-[10px] font-mono text-slate-500">REAL-TIME CALCULATION</span>
+              </div>
               
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {[
-                  { name: "Learning Level", level: learningLevel, val: studyHoursCombined / 3600, limit: 120, unit: "hrs study", barColor: "bg-brand-blue", desc: "Gain XP by studying regularly" },
-                  { name: "Health Level", level: healthLevel, val: Math.round(healthXp), limit: 1000, unit: "pts logged", barColor: "bg-emerald-500", desc: "Add water, workouts & steps" },
-                  { name: "Discipline Level", level: disciplineLevel, val: habitsChecked, limit: 10, unit: "habits tracked", barColor: "bg-brand-purple", desc: "Log early sleeping & reading" },
-                  { name: "Consistency Level", level: consistencyLevel, val: stats.streak || 1, limit: 30, unit: "days streak", barColor: "bg-brand-cyan", desc: "Maintain water & focus streaks" },
-                  { name: "Focus Level", level: focusLevel, val: stats.focusScore || 70, limit: 100, unit: "points index", barColor: "bg-rose-500", desc: "Achieve deep focus timer sprints" },
-                ].map((dim) => {
-                  return (
-                    <div key={dim.name} className="p-3 bg-white/[0.01] border border-white/5 rounded-xl text-left">
-                      <div className="flex justify-between items-center mb-1">
-                        <span className="text-xs font-bold text-white uppercase">{dim.name}</span>
-                        <span className="font-mono text-xs font-black text-brand-lime">LVL {dim.level}</span>
-                      </div>
-                      
-                      {/* Metric bar progress track */}
-                      <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden my-1.5">
-                        <div className={`h-full ${dim.barColor} transition-all`} style={{ width: `${Math.min(100, (dim.val / dim.limit) * 100)}%` }} />
-                      </div>
-                      
-                      <div className="flex justify-between text-[9px] font-mono text-slate-500">
-                        <span>{dim.desc}</span>
-                        <span className="uppercase">{Math.round(dim.val)}/{dim.limit} {dim.unit}</span>
-                      </div>
+                  { name: "Learning Level", level: learningLevel, val: studyHoursCombined / 3600, limit: 120, unit: "hrs study", barColor: "bg-brand-blue", desc: "Based on focus stopwatch and timers" },
+                  { name: "Health Level", level: healthLevel, val: Math.round(healthXp), limit: 1000, unit: "pts logged", barColor: "bg-emerald-500", desc: "Increases with workouts and steps" },
+                  { name: "Discipline Level", level: disciplineLevel, val: habitsChecked, limit: 10, unit: "habits tracked", barColor: "bg-brand-purple", desc: "Check off presets in habit matrix" },
+                  { name: "Consistency Level", level: consistencyLevel, val: stats.streak || 1, limit: 30, unit: "days streak", barColor: "bg-brand-cyan", desc: "Maintained through streak patterns" },
+                ].map((dim) => (
+                  <div key={dim.name} className="p-3 bg-slate-950/20 border border-white/5 rounded-2xl text-left">
+                    <div className="flex justify-between items-center mb-1.5">
+                      <span className="text-xs font-semibold text-slate-200">{dim.name}</span>
+                      <span className="font-mono text-xs font-bold text-brand-blue">LVL {dim.level}</span>
                     </div>
-                  );
-                })}
+                    
+                    <div className="h-1 bg-white/5 rounded-full overflow-hidden my-2">
+                      <div className={`h-full ${dim.barColor} transition-all duration-500`} style={{ width: `${Math.min(100, (dim.val / dim.limit) * 100)}%` }} />
+                    </div>
+                    
+                    <div className="flex justify-between text-[9px] font-mono text-slate-500 mt-1">
+                      <span>{dim.desc}</span>
+                      <span className="uppercase">{Math.round(dim.val)}/{dim.limit} {dim.unit}</span>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
 
           </div>
 
-          {/* Center visual widget: Interactive Adopted Study Pet details */}
+          {/* Side by side Quest checklist and Virtual Pet companion */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-            {/* Adopt/View Virtual Study Pet */}
-            <div className="lg:col-span-6 glass-panel rounded-2xl p-6 text-left relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-brand-purple/10 rounded-full blur-[50px] pointer-events-none" />
+            {/* Virtual Companion Pet */}
+            <div className="lg:col-span-6 bg-slate-900/30 border border-white/5 rounded-3xl p-6 relative overflow-hidden flex flex-col justify-between min-h-[250px]">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-brand-purple/5 rounded-full blur-[50px] pointer-events-none" />
               
-              <h3 className="text-xs font-mono font-bold uppercase tracking-widest text-brand-purple mb-4 flex items-center space-x-2">
-                <span>👾 Virtual Study Pet companion</span>
-                {curPet && <span className="bg-brand-purple/20 text-brand-purple text-[8px] px-1.5 py-0.5 rounded font-bold uppercase border border-brand-purple/30">Adopted</span>}
-              </h3>
+              <div>
+                <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-brand-purple mb-4 flex items-center space-x-2">
+                  <span>Virtual Study Companion</span>
+                  {curPet && <span className="bg-brand-purple/10 text-brand-purple text-[8px] px-2 py-0.5 rounded-full font-bold uppercase border border-brand-purple/20">Active</span>}
+                </h3>
 
-              {!curPet ? (
-                <div className="space-y-4">
-                  <p className="text-xs text-slate-400">
-                    Adopt a digital study companion! Your pet grows, level ups, and gains happiness as you study, complete healthy nutrition, and drink water.
-                  </p>
-                  
-                  <div className="grid grid-cols-5 gap-2">
-                    {[
-                      { type: 'panda', emoji: '🐼', name: 'Panda' },
-                      { type: 'cat', emoji: '🐱', name: 'Kitten' },
-                      { type: 'dog', emoji: '🐶', name: 'Puppy' },
-                      { type: 'owl', emoji: '🦉', name: 'Owl' },
-                      { type: 'fox', emoji: '🦊', name: 'Fox' },
-                    ].map((p) => (
+                {!curPet ? (
+                  <div className="space-y-4">
+                    <p className="text-xs text-slate-400 leading-relaxed">
+                      Adopt a virtual study partner. Your companion companion levels up and gains happiness as you maintain study sessions, workouts, and drink water.
+                    </p>
+                    
+                    <div className="grid grid-cols-5 gap-1.5 py-2">
+                      {[
+                        { type: 'panda', emoji: '🐼' },
+                        { type: 'cat', emoji: '🐱' },
+                        { type: 'dog', emoji: '🐶' },
+                        { type: 'owl', emoji: '🦉' },
+                        { type: 'fox', emoji: '🦊' },
+                      ].map((p) => (
+                        <button
+                          key={p.type}
+                          onClick={() => { synth.playTick(); setPetAdoptType(p.type as any); }}
+                          className={`p-2 rounded-xl border transition-all text-xl flex flex-col items-center cursor-pointer ${
+                            petAdoptType === p.type ? "bg-brand-purple/15 border-brand-purple/40 scale-105" : "bg-slate-950/20 border-white/5"
+                          }`}
+                        >
+                          <span>{p.emoji}</span>
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex space-x-2 mt-2">
+                      <input
+                        type="text"
+                        placeholder="Assign pet name (e.g. Pixel)"
+                        value={petAdoptName}
+                        onChange={(e) => setPetAdoptName(e.target.value)}
+                        className="flex-1 bg-slate-950/40 border border-white/5 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-purple"
+                      />
                       <button
-                        key={p.type}
-                        onClick={() => { synth.playTick(); setPetAdoptType(p.type as any); }}
-                        className={`flex flex-col items-center justify-center p-2 rounded-xl border transition-all text-center ${
-                          petAdoptType === p.type ? "bg-brand-purple/20 border-brand-purple" : "bg-white/[0.01] border-white/5"
-                        }`}
+                        onClick={() => {
+                          if (petAdoptName.trim()) {
+                            synth.playAchievement();
+                            adoptPet(petAdoptType, petAdoptName);
+                          }
+                        }}
+                        className="px-4 py-2 bg-brand-purple text-white text-xs font-bold uppercase rounded-xl hover:bg-brand-purple-hover cursor-pointer"
                       >
-                        <span className="text-2xl mb-1">{p.emoji}</span>
-                        <span className="text-[9px] font-sans font-semibold text-white truncate max-w-full">{p.name}</span>
+                        Adopt
                       </button>
-                    ))}
+                    </div>
                   </div>
-
-                  <div className="flex space-x-2.5">
-                    <input
-                      type="text"
-                      placeholder="Assign pet name (e.g. Pixel)"
-                      value={petAdoptName}
-                      onChange={(e) => setPetAdoptName(e.target.value)}
-                      className="flex-1 bg-brand-bg border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-brand-purple"
-                    />
-                    <button
-                      onClick={() => {
-                        if (petAdoptName.trim()) {
-                          synth.playAchievement();
-                          adoptPet(petAdoptType, petAdoptName);
-                        }
-                      }}
-                      className="px-4 py-2 bg-brand-purple text-white text-xs font-bold uppercase rounded-xl hover:bg-brand-purple-hover"
-                    >
-                      Adopt
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex items-center space-x-5">
-                  {/* Large visual rendering */}
-                  <div className="relative w-24 h-24 rounded-2xl bg-brand-dark/50 flex flex-col items-center justify-center border border-brand-purple/20 shrink-0">
-                    <span className="text-5xl animate-bounce">
-                      {curPet.type === 'cat' && '🐱'}
-                      {curPet.type === 'dog' && '🐶'}
-                      {curPet.type === 'owl' && '🦉'}
-                      {curPet.type === 'fox' && '🦊'}
-                      {curPet.type === 'panda' && '🐼'}
-                    </span>
-                    <span className="absolute bottom-1 bg-brand-purple text-white text-[8px] font-bold px-1.5 rounded-full uppercase">
-                      Lvl {curPet.level}
-                    </span>
-                  </div>
-
-                  <div className="flex-1 space-y-2.5 min-w-0 text-left">
-                    <div>
-                      <h4 className="text-sm font-bold text-white truncate">{curPet.name}</h4>
-                      <p className="text-[10px] text-slate-400 capitalize">{curPet.type} study companion</p>
+                ) : (
+                  <div className="flex items-center space-x-5">
+                    <div className="relative w-20 h-20 rounded-2xl bg-slate-950/40 flex flex-col items-center justify-center border border-white/5 shrink-0">
+                      <span className="text-4xl animate-bounce">
+                        {curPet.type === 'cat' && '🐱'}
+                        {curPet.type === 'dog' && '🐶'}
+                        {curPet.type === 'owl' && '🦉'}
+                        {curPet.type === 'fox' && '🦊'}
+                        {curPet.type === 'panda' && '🐼'}
+                      </span>
+                      <span className="absolute bottom-1 bg-brand-purple text-white text-[8px] font-bold px-1.5 py-0.5 rounded-full uppercase leading-none">
+                        Lvl {curPet.level}
+                      </span>
                     </div>
 
-                    {/* Progress tracking */}
-                    <div className="space-y-1">
-                      <div className="flex justify-between text-[9px] font-mono text-slate-500">
-                        <span>Happiness: {curPet.happiness}%</span>
-                        <span>XP Progress: {curPet.xp % 100}/100</span>
+                    <div className="flex-1 min-w-0 space-y-2">
+                      <div>
+                        <h4 className="text-sm font-semibold text-white truncate">{curPet.name}</h4>
+                        <p className="text-[10px] text-slate-400 capitalize">{curPet.type} study companion</p>
                       </div>
-                      <div className="h-2 w-full bg-white/5 rounded-full overflow-hidden">
-                        <div className="h-full bg-brand-purple transition-all" style={{ width: `${curPet.xp % 100}%` }} />
+
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-[8px] font-mono text-slate-500">
+                          <span>Happiness: {curPet.happiness}%</span>
+                          <span>XP Progress: {curPet.xp % 100}/100</span>
+                        </div>
+                        <div className="h-1.5 w-full bg-white/5 rounded-full overflow-hidden">
+                          <div className="h-full bg-brand-purple transition-all duration-500" style={{ width: `${curPet.xp % 100}%` }} />
+                        </div>
                       </div>
                     </div>
-
-                    <button
-                      onClick={() => interactWithPet()}
-                      className="w-full py-1.5 bg-brand-purple/10 hover:bg-brand-purple/20 text-brand-purple border border-brand-purple/20 hover:border-brand-purple/35 text-[10px] font-bold uppercase rounded-lg transition-all"
-                    >
-                      🌟 Feed & Play!
-                    </button>
                   </div>
-                </div>
+                )}
+              </div>
+
+              {curPet && (
+                <button
+                  onClick={() => interactWithPet()}
+                  className="w-full py-2 bg-brand-purple/10 hover:bg-brand-purple/20 text-brand-purple border border-brand-purple/20 text-[10px] font-bold uppercase rounded-xl transition-all cursor-pointer mt-4"
+                >
+                  🌟 Feed & Play with Companion!
+                </button>
               )}
             </div>
 
-            {/* Right side: Daily Quest System checklist */}
-            <div className="lg:col-span-6 glass-panel rounded-2xl p-6 text-left">
-              <h3 className="text-xs font-mono font-bold uppercase tracking-widest text-[#FF9E2C] mb-4 flex items-center space-x-2">
-                <span>🛡️ Daily Life Quest checklist</span>
-                <span className="bg-amber-500/10 text-[#FF9E2C] text-[8px] px-1.5 py-0.5 rounded border border-amber-500/20 font-bold">RESETS DAILY</span>
-              </h3>
+            {/* Daily Quest checklist (Notion todo style) */}
+            <div className="lg:col-span-6 bg-slate-900/30 border border-white/5 rounded-3xl p-6 text-left flex flex-col justify-between min-h-[250px]">
+              <div>
+                <div className="flex justify-between items-center mb-4">
+                  <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-brand-blue flex items-center space-x-2">
+                    <ShieldCheck className="w-4 h-4 text-brand-blue" />
+                    <span>Daily Life Quests</span>
+                  </h3>
+                  <span className="text-[9px] font-mono text-slate-500 font-bold uppercase">RESETS DAILY</span>
+                </div>
 
-              <div className="space-y-3">
-                {quests.map((q) => (
-                  <div key={q.id} className="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.01] border border-white/5">
-                    <div className="flex items-center space-x-3.5 min-w-0">
-                      {q.completed ? (
-                        <CheckCircle2 className="w-5 h-5 text-[#FF9E2C] shrink-0" />
-                      ) : (
-                        <div className="w-5 h-5 rounded-full border border-white/20 shrink-0" />
-                      )}
-                      
-                      <div className="text-left min-w-0">
-                        <p className={`text-xs font-semibold truncate ${q.completed ? "text-slate-400 line-through" : "text-white"}`}>
+                <div className="space-y-2.5">
+                  {quests.map((q) => (
+                    <div key={q.id} className="flex items-center justify-between p-2.5 rounded-2xl bg-slate-950/20 border border-white/5">
+                      <div className="flex items-center space-x-3 min-w-0">
+                        <div className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                          q.completed ? "bg-brand-blue border-brand-blue text-slate-950" : "border-slate-700"
+                        }`}>
+                          {q.completed && <span className="text-[9px] font-bold">✓</span>}
+                        </div>
+                        <span className={`text-xs truncate ${q.completed ? "text-slate-500 line-through" : "text-white font-medium"}`}>
                           {q.text}
-                        </p>
-                        <p className="text-[9px] font-mono text-slate-500 mt-0.5 uppercase">
-                          Progress: {q.currentValue} / {q.targetValue}
-                        </p>
+                        </span>
                       </div>
+                      <span className="text-[9px] font-mono text-slate-500 shrink-0">
+                        {Math.round(q.currentValue)}/{q.targetValue}
+                      </span>
                     </div>
+                  ))}
+                </div>
+              </div>
 
-                    <span className="text-[10px] font-mono text-[#FF9E2C] font-semibold bg-[#FF9E2C]/10 px-2 py-0.5 rounded shrink-0">
-                      +{q.xpReward} XP
-                    </span>
-                  </div>
-                ))}
+              <div className="text-[10px] font-mono text-slate-500 uppercase mt-4 text-center">
+                Completing objectives rewards up to <span className="text-brand-lime font-bold">+75 XP</span> daily
               </div>
             </div>
 
-          </div>
-
-          {/* Bottom stats row: workout win timeline journal */}
-          <div className="glass-panel rounded-2xl p-6 text-left">
-            <h3 className="text-xs font-mono font-bold uppercase tracking-widest text-slate-500 mb-4 pb-2 border-b border-white/5">
-              Daily Wins & reflections Timeline
-            </h3>
-
-            {dailyMetrics.filter(m => m.biggestWin || m.reflectionWentWell).length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-8 text-center">
-                <Sparkles className="w-8 h-8 text-slate-700 mb-2" />
-                <p className="text-xs text-slate-400 uppercase font-sans">No daily wins documented for this selected period.</p>
-                <button
-                  onClick={() => setActiveSubTab('health')}
-                  className="mt-3 px-4 py-1.5 bg-brand-blue/10 hover:bg-brand-blue/20 text-brand-blue border border-brand-blue/20 text-[10px] font-bold uppercase rounded-lg transition-all"
-                >
-                  Document Daily Win
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-4 max-h-[220px] overflow-y-auto pr-2">
-                {dailyMetrics.filter(m => m.biggestWin || m.reflectionWentWell).map((m) => (
-                  <div key={m.id} className="relative pl-5 border-l border-white/10 text-left">
-                    <div className="absolute left-[-4.5px] top-1 w-2 h-2 rounded-full bg-brand-lime" />
-                    
-                    <div className="flex justify-between items-center bg-white/[0.01] border border-white/5 rounded-xl p-3">
-                      <div className="text-left min-w-0 flex-1">
-                        <span className="text-[9px] font-mono text-slate-500 uppercase font-semibold">{m.id}</span>
-                        {m.biggestWin && (
-                          <p className="text-xs font-bold text-white mt-1 flex items-center space-x-1.5 truncate">
-                            <span className="text-amber-400">🏆 Win:</span>
-                            <span>{m.biggestWin}</span>
-                          </p>
-                        )}
-                        {m.reflectionWentWell && (
-                          <p className="text-[10px] text-slate-300 mt-0.5 line-clamp-1">
-                            {m.reflectionWentWell}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
 
         </div>
       )}
 
-      {/* TAB 2: HEALTH & REST LOGS */}
+      {/* ================= TAB 2: HEALTH & REST LOGS ================= */}
       {activeSubTab === 'health' && (
-        <div className="space-y-6">
+        <div className="space-y-6 animate-fadeIn text-left">
           
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-            {/* 1. Sleep Trackers UI */}
-            <div className="lg:col-span-6 glass-panel rounded-2xl p-6 space-y-4 text-left">
+            {/* 1. Sleep & Rest Logs Card */}
+            <div className="lg:col-span-6 bg-slate-900/30 border border-white/5 rounded-3xl p-6 space-y-4">
               <div className="flex justify-between items-center pb-2 border-b border-white/5">
-                <h3 className="text-xs font-mono font-bold uppercase tracking-widest text-[#93C5FD] flex items-center space-x-2">
+                <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-brand-blue flex items-center space-x-2">
                   <Moon className="w-4 h-4" />
-                  <span>1. Sleep & rest tracking</span>
+                  <span>1. Sleep & Rest Tracking</span>
                 </h3>
-                <span className="text-[10px] font-mono text-slate-500">Sleep Score: {activeMetric.sleepScore || 80}/100</span>
+                <span className="text-[9px] font-mono text-slate-500">Sleep Score: {activeMetric.sleepScore || 80}/100</span>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[10px] font-mono text-slate-400 uppercase mb-1">睡 Bedtime</label>
+                  <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1">Bedtime</label>
                   <input
                     type="time"
                     value={sleepBed}
                     onChange={(e) => setSleepBed(e.target.value)}
-                    className="w-full bg-brand-bg border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white"
+                    className="w-full bg-slate-950/60 border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-mono text-slate-400 uppercase mb-1">醒 Wake time</label>
+                  <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1">Wake time</label>
                   <input
                     type="time"
                     value={sleepWake}
                     onChange={(e) => setSleepWake(e.target.value)}
-                    className="w-full bg-brand-bg border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white"
+                    className="w-full bg-slate-950/60 border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-3 gap-2.5">
                 <div>
-                  <label className="block text-[10px] font-mono text-slate-400 uppercase mb-1">Hours</label>
+                  <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1">Hours</label>
                   <input
                     type="number"
                     step="0.1"
@@ -751,16 +708,16 @@ export default function LifeOSPanel() {
                     max="18"
                     value={sleepDuration}
                     onChange={(e) => setSleepDuration(Number(e.target.value))}
-                    className="w-full bg-brand-bg border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white"
+                    className="w-full bg-slate-950/60 border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-mono text-slate-400 uppercase mb-1">Qual (1-5)</label>
+                  <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1">Quality</label>
                   <select
                     value={sleepQuality}
                     onChange={(e) => setSleepQuality(Number(e.target.value))}
-                    className="w-full bg-brand-bg border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white"
+                    className="w-full bg-slate-950/60 border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white"
                   >
                     <option value={1}>1 (Poor)</option>
                     <option value={2}>2 (Restless)</option>
@@ -771,15 +728,15 @@ export default function LifeOSPanel() {
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-mono text-slate-400 uppercase mb-1">Energy (1-5)</label>
+                  <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1">Energy</label>
                   <select
                     value={wakeEnergy}
                     onChange={(e) => setWakeEnergy(Number(e.target.value))}
-                    className="w-full bg-brand-bg border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white"
+                    className="w-full bg-slate-950/60 border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white"
                   >
                     <option value={1}>1 (Exhausted)</option>
                     <option value={2}>2 (Sluggish)</option>
-                    <option value={3}>3 (Balanced)</option>
+                    <option value={3}>3 (Normal)</option>
                     <option value={4}>4 (Active)</option>
                     <option value={5}>5 (Sublime)</option>
                   </select>
@@ -788,85 +745,48 @@ export default function LifeOSPanel() {
 
               <button
                 onClick={handleUpdateSleep}
-                className="w-full py-2 bg-blue-500/10 hover:bg-blue-500/20 text-[#93C5FD] border border-blue-500/20 hover:border-blue-500/35 text-xs font-bold uppercase rounded-xl transition-all"
+                className="w-full py-2 bg-brand-blue/10 hover:bg-brand-blue/20 text-brand-blue border border-brand-blue/20 text-xs font-bold uppercase rounded-xl transition-all cursor-pointer"
               >
                 Log Sleep Session
               </button>
             </div>
 
-            {/* 2. Water / Hydration logs UI */}
-            <div className="lg:col-span-6 glass-panel rounded-2xl p-6 space-y-4 text-left">
-              <div className="flex justify-between items-center pb-2 border-b border-white/5">
-                <h3 className="text-xs font-mono font-bold uppercase tracking-widest text-[#38BDF8] flex items-center space-x-2">
-                  <Droplet className="w-4 h-4 text-brand-blue" />
-                  <span>2. Hydration engine</span>
-                </h3>
-                <span className="text-[10px] font-mono text-slate-500">Streak: {activeMetric.hydrationStreak ?? 0}d</span>
+            {/* 2. Hydration/Water Logs Card */}
+            <div className="lg:col-span-6 bg-slate-900/30 border border-white/5 rounded-3xl p-6 space-y-4 flex flex-col justify-between">
+              <div>
+                <div className="flex justify-between items-center pb-2 border-b border-white/5">
+                  <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-brand-blue flex items-center space-x-2">
+                    <Droplet className="w-4 h-4" />
+                    <span>2. Hydration Intake</span>
+                  </h3>
+                  <span className="text-[9px] font-mono text-slate-500">Goal: {activeMetric.hydrationGoalMl || 3000}ml</span>
+                </div>
+
+                <div className="py-4 space-y-2">
+                  <div className="flex justify-between text-xs text-slate-300">
+                    <span>Logged Water Today</span>
+                    <span className="text-brand-blue font-bold font-mono">{activeMetric.dietWaterIntakeMl ?? 0}ml</span>
+                  </div>
+                  <div className="h-2 w-full bg-white/5 rounded-full overflow-hidden">
+                    <div className="h-full bg-brand-blue transition-all duration-500" style={{ width: `${Math.min(100, ((activeMetric.dietWaterIntakeMl ?? 0) / (activeMetric.hydrationGoalMl || 3000)) * 100)}%` }} />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-4 gap-2">
+                  {[250, 500, 750, 1000].map((ml) => (
+                    <button
+                      key={ml}
+                      onClick={() => handleQuickAddWater(ml)}
+                      className="py-2.5 bg-slate-950/40 hover:bg-slate-900 text-[10px] font-mono text-slate-300 rounded-xl border border-white/5 hover:border-white/10 transition-all cursor-pointer"
+                    >
+                      +{ml}ml
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              {/* Animated Bottle layout */}
-              <div className="flex items-center justify-around space-x-6 p-4 bg-white/[0.005] rounded-xl border border-white/5">
-                
-                {/* Visual bottle representation */}
-                <div className="relative w-16 h-32 border-2 border-white/20 rounded-t-lg rounded-b-2xl overflow-hidden shrink-0 flex items-end">
-                  {/* Cap */}
-                  <div className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-2 bg-slate-700 rounded-sm" />
-                  
-                  {/* Filled level */}
-                  <div
-                    className="w-full bg-brand-blue/50 transition-all duration-700 shadow-[0_0_15px_rgba(77,168,255,0.3)]"
-                    style={{ height: `${Math.min(100, Math.round(((activeMetric.dietWaterIntakeMl ?? 0) / (activeMetric.hydrationGoalMl || 3000)) * 100))}%` }}
-                  />
-
-                  {/* Glass reflections */}
-                  <div className="absolute inset-y-0 right-1 w-1 bg-white/10" />
-
-                  {/* Inner text metric */}
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <span className="text-[10px] font-mono font-black text-white bg-slate-900/60 px-1 rounded">
-                      {activeMetric.dietWaterIntakeMl ?? 0} ml
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex-1 space-y-2">
-                  <span className="text-xs font-semibold text-white uppercase block">Quick incremental add</span>
-                  
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      onClick={() => handleQuickAddWater(250)}
-                      className="py-1.5 rounded-lg bg-brand-blue/15 hover:bg-brand-blue/30 border border-brand-blue/30 text-[10px] font-mono font-bold uppercase text-white"
-                    >
-                      +250 mL
-                    </button>
-                    <button
-                      onClick={() => handleQuickAddWater(500)}
-                      className="py-1.5 rounded-lg bg-brand-blue/15 hover:bg-brand-blue/30 border border-brand-blue/30 text-[10px] font-mono font-bold uppercase text-white"
-                    >
-                      +500 mL
-                    </button>
-                    <button
-                      onClick={() => handleQuickAddWater(750)}
-                      className="py-1.5 rounded-lg bg-brand-blue/15 hover:bg-brand-blue/30 border border-brand-blue/30 text-[10px] font-mono font-bold uppercase text-white"
-                    >
-                      +750 mL
-                    </button>
-                    <button
-                      onClick={async () => {
-                        synth.playTick();
-                        await saveDailyMetric(selectedDate, { dietWaterIntakeMl: 0, hydrationLoggedMl: 0 });
-                      }}
-                      className="py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-[10px] font-mono font-bold uppercase text-red-400"
-                    >
-                      Clear
-                    </button>
-                  </div>
-
-                  <p className="text-[9px] text-slate-500 font-mono text-left leading-tight">
-                    Recommended daily hydration index is 3000 mL to sustain cognitive focus speed.
-                  </p>
-                </div>
-
+              <div className="text-[10px] text-slate-400 font-mono text-center pt-2">
+                Hydration Streak: <span className="text-brand-blue font-bold">{activeMetric.hydrationStreak ?? 0} days consistency</span>
               </div>
             </div>
 
@@ -874,288 +794,245 @@ export default function LifeOSPanel() {
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-            {/* 3. Diet & Nutrition checklists */}
-            <div className="lg:col-span-4 glass-panel rounded-2xl p-6 text-left space-y-3">
-              <h3 className="text-xs font-mono font-bold uppercase tracking-widest text-brand-lime flex items-center space-x-2 border-b border-white/5 pb-2">
-                <ShieldCheck className="w-4 h-4 text-brand-lime" />
-                <span>3. Diet Checkmarks</span>
-              </h3>
-
-              <div className="space-y-2.5">
-                {[
-                  { key: "dietAteBreakfast", label: "🍳 Breakfast consumed" },
-                  { key: "dietFruits", label: "🍎 Fruit portion achieved" },
-                  { key: "dietVegetables", label: "🥦 Veggie portion achieved" },
-                  { key: "dietProtein", label: "🥩 High protein balance" },
-                  { key: "dietAvoidedJunk", label: "🚫 Avoided Junk Food" },
-                  { key: "dietAvoidedSugar", label: "🚫 Avoided Sugary Drinks" },
-                ].map((d) => {
-                  const checked = !!(activeMetric as any)[d.key];
-                  return (
-                    <button
-                      key={d.key}
-                      onClick={async () => {
-                        synth.playTick();
-                        await saveDailyMetric(selectedDate, {
-                          [d.key]: !checked
-                        });
-                      }}
-                      className="w-full flex items-center justify-between p-2 rounded-xl bg-white/[0.005] border border-white/5 hover:border-white/10 hover:bg-white/[0.015] transition-all text-left"
-                    >
-                      <span className="text-xs text-white">{d.label}</span>
-                      {checked ? (
-                        <CheckCircle2 className="w-4.5 h-4.5 text-brand-lime shrink-0" />
-                      ) : (
-                        <div className="w-4.5 h-4.5 rounded-full border border-white/20 shrink-0" />
-                      )}
-                    </button>
-                  );
-                })}
+            {/* 3. Physical Workout & Steps */}
+            <div className="lg:col-span-6 bg-slate-900/30 border border-white/5 rounded-3xl p-6 space-y-4">
+              <div className="flex justify-between items-center pb-2 border-b border-white/5">
+                <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#A3E635] flex items-center space-x-2">
+                  <Activity className="w-4 h-4 text-[#A3E635]" />
+                  <span>3. Workout & Steps</span>
+                </h3>
+                <span className="text-[9px] font-mono text-slate-500">Streak: {activeMetric.workoutStreak ?? 0}d</span>
               </div>
-            </div>
 
-            {/* 4. Workout / Steps / Activity logs */}
-            <div className="lg:col-span-4 glass-panel rounded-2xl p-6 text-left space-y-4">
-              <h3 className="text-xs font-mono font-bold uppercase tracking-widest text-[#FF9E2C] flex items-center space-x-2 border-b border-white/5 pb-2">
-                <Flame className="w-4 h-4 text-[#FF9E2C]" />
-                <span>4. Workout & pedometer</span>
-              </h3>
-
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[9px] font-mono text-slate-400 uppercase mb-1">Workout min</label>
+                  <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1">Workout min</label>
                   <input
                     type="number"
+                    min="0"
+                    max="300"
                     value={workoutMin}
                     onChange={(e) => setWorkoutMin(Number(e.target.value))}
-                    className="w-full bg-brand-bg border border-white/5 rounded-xl px-3 py-1 text-xs text-white"
+                    className="w-full bg-slate-950/60 border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white"
                   />
                 </div>
-                <div>
-                  <label className="block text-[9px] font-mono text-slate-400 uppercase mb-1">Workout type</label>
+                <div className="col-span-2">
+                  <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1">Type</label>
                   <select
                     value={workoutType}
                     onChange={(e) => setWorkoutType(e.target.value)}
-                    className="w-full bg-brand-bg border border-white/5 rounded-xl px-3 py-1 text-xs text-white"
+                    className="w-full bg-slate-950/60 border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white"
                   >
-                    <option value="Gym">Gym</option>
-                    <option value="Running">Running</option>
-                    <option value="Walking">Walking</option>
-                    <option value="Cycling">Cycling</option>
-                    <option value="Yoga">Yoga</option>
+                    <option value="Walking">Walking / Steps</option>
+                    <option value="Gym">Gym Strength</option>
+                    <option value="Yoga">Yoga / Mindfulness</option>
+                    <option value="Running">Cardio Running</option>
+                    <option value="Stretching">Micro Stretching</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="block text-[9px] font-mono text-slate-400 uppercase mb-1">Steps logged today</label>
+                <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1">Daily Steps Count</label>
                 <input
                   type="number"
+                  min="0"
+                  max="100000"
                   value={stepsCount}
                   onChange={(e) => setStepsCount(Number(e.target.value))}
-                  className="w-full bg-brand-bg border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white"
+                  className="w-full bg-slate-950/60 border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white"
                 />
               </div>
 
               <button
                 onClick={handleUpdateWorkout}
-                className="w-full py-2 bg-amber-500/10 hover:bg-amber-500/20 text-[#FF9E2C] border border-amber-500/20 hover:border-amber-500/35 text-xs font-bold uppercase rounded-xl transition-all"
+                className="w-full py-2 bg-[#A3E635]/10 hover:bg-[#A3E635]/20 text-[#A3E635] border border-[#A3E635]/20 text-xs font-bold uppercase rounded-xl transition-all cursor-pointer"
               >
-                Log Physical Activity
+                Log Physical Activities
               </button>
             </div>
 
-            {/* 5. Screen Time tracker */}
-            <div className="lg:col-span-4 glass-panel rounded-2xl p-6 text-left space-y-4">
-              <h3 className="text-xs font-mono font-bold uppercase tracking-widest text-[#F43F5E] flex items-center space-x-2 border-b border-white/5 pb-2">
-                <ScreenShare className="w-4 h-4 text-[#F43F5E]" />
-                <span>5. SCREEN TIME tracker</span>
-              </h3>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block text-[8px] font-mono text-slate-400 uppercase mb-1">Social m</label>
-                  <input
-                    type="number"
-                    value={socialMin}
-                    onChange={(e) => setSocialMin(Number(e.target.value))}
-                    className="w-full bg-brand-bg border border-white/5 rounded-lg px-2 py-1 text-xs text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[8px] font-mono text-slate-400 uppercase mb-1">Ent m</label>
-                  <input
-                    type="number"
-                    value={entMin}
-                    onChange={(e) => setEntMin(Number(e.target.value))}
-                    className="w-full bg-brand-bg border border-white/5 rounded-lg px-2 py-1 text-xs text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[8px] font-mono text-slate-400 uppercase mb-1">Prod m</label>
-                  <input
-                    type="number"
-                    value={prodMin}
-                    onChange={(e) => setProdMin(Number(e.target.value))}
-                    className="w-full bg-brand-bg border border-white/5 rounded-lg px-2 py-1 text-xs text-white"
-                  />
-                </div>
+            {/* 4. Screentime log cards */}
+            <div className="lg:col-span-6 bg-slate-900/30 border border-white/5 rounded-3xl p-6 space-y-4">
+              <div className="flex justify-between items-center pb-2 border-b border-white/5">
+                <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-brand-purple flex items-center space-x-2">
+                  <ScreenShare className="w-4 h-4 text-brand-purple" />
+                  <span>4. Digital Screen Time limit</span>
+                </h3>
+                <span className="text-[9px] font-mono text-slate-500">Screen Score: {activeMetric.screenTimeScore ?? 100}%</span>
               </div>
 
-              <div className="space-y-1 p-2 bg-white/[0.005] border border-white/5 rounded-xl text-[9px] font-mono text-slate-400">
-                <div className="flex justify-between">
-                  <span>Social + Ent:</span>
-                  <span>{socialMin + entMin} mins</span>
+              <div className="grid grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block text-[9px] font-mono text-slate-500 uppercase mb-1">Social min</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={socialMin}
+                    onChange={(e) => setSocialMin(Number(e.target.value))}
+                    className="w-full bg-slate-950/60 border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white"
+                  />
                 </div>
-                <div className="flex justify-between text-rose-400 font-bold">
-                  <span>Focus Loss Estimate:</span>
-                  <span>{Math.round((socialMin + entMin) * 0.4)} mins</span>
+                <div>
+                  <label className="block text-[9px] font-mono text-slate-500 uppercase mb-1">Entertainment</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={entMin}
+                    onChange={(e) => setEntMin(Number(e.target.value))}
+                    className="w-full bg-slate-950/60 border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[9px] font-mono text-slate-500 uppercase mb-1">Productive</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={prodMin}
+                    onChange={(e) => setProdMin(Number(e.target.value))}
+                    className="w-full bg-slate-950/60 border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white"
+                  />
                 </div>
               </div>
 
               <button
                 onClick={handleUpdateScreenTime}
-                className="w-full py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-[#FF8596] border border-rose-500/20 hover:border-rose-500/35 text-xs font-bold uppercase rounded-lg transition-all"
+                className="w-full py-2 bg-brand-purple/10 hover:bg-brand-purple/20 text-brand-purple border border-brand-purple/20 text-xs font-bold uppercase rounded-xl transition-all cursor-pointer"
               >
-                Log Screen usage
+                Save Screen Times
               </button>
             </div>
 
           </div>
 
-          {/* Reflections and Biggest Win logs */}
-          <div className="glass-panel rounded-2xl p-6 text-left space-y-4">
-            <h3 className="text-xs font-mono font-bold uppercase tracking-widest text-[#C084FC] flex items-center space-x-2 border-b border-white/5 pb-2">
-              <Award className="w-4 h-4 text-[#C084FC]" />
-              <span>6. Mental clarity - win journal & reflection</span>
-            </h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-[10px] font-mono text-slate-400 uppercase mb-1">🏆 Biggest win of the day</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Solved 20 DSA questions / shipped compiler design"
-                  value={biggestWinInput}
-                  onChange={(e) => setBiggestWinInput(e.target.value)}
-                  onBlur={handleUpdateReflections}
-                  className="w-full bg-brand-bg border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-brand-purple"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-mono text-slate-400 uppercase mb-1">🌟 What did I learn today?</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Spaced active recall works flawlessly"
-                  value={reflectionLearnedInput}
-                  onChange={(e) => setReflectionLearnedInput(e.target.value)}
-                  onBlur={handleUpdateReflections}
-                  className="w-full bg-brand-bg border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-brand-purple"
-                />
-              </div>
+          {/* 5. Clean Calming Day reflections & diary */}
+          <div className="bg-slate-900/30 border border-white/5 rounded-3xl p-6 space-y-4">
+            <div className="flex justify-between items-center pb-2 border-b border-white/5">
+              <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-slate-300 flex items-center space-x-2">
+                <Smile className="w-4 h-4 text-slate-400" />
+                <span>5. Evening Reflections & Calming Diary</span>
+              </h3>
+              <span className="text-[9px] font-mono text-slate-500">PRIVATE MEMORY STORE</span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[10px] font-mono text-slate-400 uppercase mb-1">💚 What went well today?</label>
+                <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1">What went exceptionally well?</label>
                 <textarea
                   rows={2}
-                  placeholder="e.g. High focus energy bands in early morning sector"
                   value={reflectionWentWellInput}
                   onChange={(e) => setReflectionWentWellInput(e.target.value)}
-                  onBlur={handleUpdateReflections}
-                  className="w-full bg-brand-bg border border-white/5 rounded-xl p-2 text-xs text-white focus:outline-none focus:border-brand-purple"
+                  placeholder="Quiet coding block went wonderfully / meditated for 20 mins"
+                  className="w-full bg-slate-950/40 border border-white/5 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-brand-blue"
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] font-mono text-slate-400 uppercase mb-1">💔 What didn't go well / to improve tomorrow?</label>
+                <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1">What was your biggest win today?</label>
                 <textarea
                   rows={2}
-                  placeholder="e.g. Digital screen notifications disrupted studies in afternoon"
+                  value={biggestWinInput}
+                  onChange={(e) => setBiggestWinInput(e.target.value)}
+                  placeholder="Completed full compiler backend framework design"
+                  className="w-full bg-slate-950/40 border border-white/5 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-brand-blue"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1">Key conceptual lesson learned?</label>
+                <textarea
+                  rows={2}
+                  value={reflectionLearnedInput}
+                  onChange={(e) => setReflectionLearnedInput(e.target.value)}
+                  placeholder="Consistency is infinitely more valuable than intermittent intensity"
+                  className="w-full bg-slate-950/40 border border-white/5 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-brand-blue"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-mono text-slate-500 uppercase mb-1">How can you improve tomorrow?</label>
+                <textarea
+                  rows={2}
                   value={reflectionImproveTomorrowInput}
                   onChange={(e) => setReflectionImproveTomorrowInput(e.target.value)}
-                  onBlur={handleUpdateReflections}
-                  className="w-full bg-brand-bg border border-white/5 rounded-xl p-2 text-xs text-white focus:outline-none focus:border-brand-purple"
+                  placeholder="Log out of socials before start of active learning segments"
+                  className="w-full bg-slate-950/40 border border-white/5 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-brand-blue"
                 />
               </div>
             </div>
 
-            <div className="pt-2 flex justify-end">
-              <button
-                onClick={handleUpdateReflections}
-                className="px-4 py-2 bg-purple-500/10 hover:bg-purple-500/20 text-[#D8B4FE] border border-purple-500/20 hover:border-purple-500/35 text-xs font-bold uppercase rounded-xl transition-all"
-              >
-                Save Reflections & Journal
-              </button>
-            </div>
+            <button
+              onClick={handleUpdateReflections}
+              className="w-full py-2.5 bg-white/[0.03] hover:bg-white/[0.06] text-white border border-white/5 rounded-xl text-xs font-bold uppercase transition-all cursor-pointer"
+            >
+              Save Daily Reflections & Journal Entry
+            </button>
           </div>
 
         </div>
       )}
 
-      {/* TAB 3: HABITS CHECK-IN & QUESTS */}
+      {/* ================= TAB 3: HABITS CHECK-IN & QUESTS ================= */}
       {activeSubTab === 'habits' && (
-        <div className="space-y-6">
+        <div className="space-y-6 animate-fadeIn text-left">
           
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-left">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             
-            {/* Habits management and checklists */}
-            <div className="lg:col-span-8 glass-panel rounded-2xl p-6 space-y-4 text-left">
+            {/* Habits Matrix Card */}
+            <div className="lg:col-span-8 bg-slate-900/30 border border-white/5 rounded-3xl p-6 space-y-4">
               <div className="flex justify-between items-center pb-2 border-b border-white/5">
-                <h3 className="text-xs font-mono font-bold uppercase tracking-widest text-[#2DD4BF] flex items-center space-x-2">
-                  <CheckCircle2 className="w-4 h-4 text-brand-lime" />
-                  <span>Daily Habit Matrix logs</span>
+                <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-brand-blue flex items-center space-x-2">
+                  <CheckCircle2 className="w-4 h-4 text-brand-blue" />
+                  <span>Daily Habits Consistency Matrix</span>
                 </h3>
-                <span className="text-[10px] font-mono text-[#2DD4BF] bg-[#2DD4BF]/10 px-2 py-0.5 rounded">
-                  Habit Score: {activeMetric.habitsCompleted?.length ? Math.round((activeMetric.habitsCompleted.length / 5) * 100) : 0}%
+                <span className="text-[10px] font-mono text-brand-blue bg-brand-blue/10 px-2 py-0.5 rounded-full">
+                  Score: {activeMetric.habitsCompleted?.length ? Math.round((activeMetric.habitsCompleted.length / HABIT_PRESETS.length) * 100) : 0}%
                 </span>
               </div>
 
               <p className="text-xs text-slate-400 leading-relaxed">
-                Check off habits to earn Health & Discipline experience points. Building consistency here directly feeds your digital companion pet!
+                Check off core routines to gain Experience Points. Maintaining habits feeds your Virtual Study Companion.
               </p>
 
-              {/* Grid selectors */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mt-2">
+              {/* Minimal Clean Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
                 {HABIT_PRESETS.map((p) => {
                   const completed = activeMetric.habitsCompleted?.includes(p.id) || false;
                   return (
                     <button
                       key={p.id}
                       onClick={() => handleToggleHabit(p.id)}
-                      className={`flex items-center justify-between p-3.5 rounded-2xl border transition-all pointer-events-auto ${
+                      className={`flex items-center justify-between p-3.5 rounded-2xl border transition-all cursor-pointer text-left ${
                         completed
-                          ? "bg-brand-lime/10 border-brand-lime/40 shadow-[0_0_15px_rgba(206,255,77,0.05)]"
-                          : "bg-white/[0.015] border-white/5 hover:bg-white/[0.025] hover:border-white/10"
+                          ? "bg-[#A3E635]/5 border-[#A3E635]/20 text-white"
+                          : "bg-slate-950/20 border-white/5 hover:border-white/10 text-slate-300"
                       }`}
                     >
-                      <div className="flex items-center space-x-3 text-left">
+                      <div className="flex items-center space-x-3">
                         <span className="text-xl shrink-0">{p.icon}</span>
                         <div>
-                          <p className="text-xs font-bold text-white uppercase">{p.name}</p>
-                          <span className="text-[9px] font-mono text-slate-500 uppercase">{p.category}</span>
+                          <p className="text-xs font-semibold text-white">{p.name}</p>
+                          <span className="text-[9px] font-mono text-slate-500 uppercase tracking-wider">{p.category}</span>
                         </div>
                       </div>
 
-                      {completed ? (
-                        <CheckCircle2 className="w-5 h-5 text-brand-lime shrink-0" />
-                      ) : (
-                        <div className="w-5 h-5 rounded-full border border-white/20 shrink-0" />
-                      )}
+                      <div className={`w-4.5 h-4.5 rounded border flex items-center justify-center transition-all ${
+                        completed ? "bg-[#A3E635] border-[#A3E635] text-slate-950" : "border-slate-700"
+                      }`}>
+                        {completed && <span className="text-[9.5px] font-black">✓</span>}
+                      </div>
                     </button>
                   );
                 })}
               </div>
 
-              {/* GitHub contribution log helper (Simulated historical habits checklist of last 14 days) */}
+              {/* Consistency matrix block */}
               <div className="pt-4 mt-4 border-t border-white/5 space-y-3">
-                <h4 className="text-[10px] font-mono font-bold uppercase tracking-widest text-slate-500">
-                  Last 15 days consistency graph
+                <h4 className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500">
+                  Last 15 days consistency matrix
                 </h4>
                 
-                <div className="flex items-center space-x-1 overflow-x-auto py-1">
+                <div className="flex items-center space-x-1.5 overflow-x-auto py-1">
                   {Array.from({ length: 15 }).map((_, i) => {
                     const daysAgo = 14 - i;
                     const date = new Date();
@@ -1165,21 +1042,21 @@ export default function LifeOSPanel() {
                     const completionCount = loggedDay?.habitsCompleted?.length || 0;
                     
                     let bg = "bg-white/5";
-                    if (completionCount >= 4) bg = "bg-brand-[#CEFF4D]"; // High
-                    else if (completionCount >= 2) bg = "bg-emerald-600"; // Mid
-                    else if (completionCount > 0) bg = "bg-emerald-900"; // Low
+                    if (completionCount >= 4) bg = "bg-[#A3E635]";
+                    else if (completionCount >= 2) bg = "bg-emerald-600";
+                    else if (completionCount > 0) bg = "bg-emerald-950 border border-emerald-900";
 
                     return (
                       <div key={dateStr} className="relative group shrink-0">
-                        <div className={`w-6 h-6 rounded-md ${bg} border border-white/5 transition-all hover:scale-110 cursor-pointer`} />
-                        <span className="absolute bottom-7 left-1/2 -translate-x-1/2 scale-0 group-hover:scale-100 bg-slate-950 text-white font-mono text-[8px] px-1.5 py-0.5 rounded border border-white/10 z-50 whitespace-nowrap">
-                          {dateStr}: {completionCount} habits logged
+                        <div className={`w-6 h-6 rounded-md ${bg} transition-all hover:scale-110 cursor-pointer`} />
+                        <span className="absolute bottom-8 left-1/2 -translate-x-1/2 scale-0 group-hover:scale-100 bg-slate-950 text-white font-mono text-[8px] px-2 py-1 rounded border border-white/10 z-50 whitespace-nowrap shadow-xl">
+                          {dateStr}: {completionCount} habits completed
                         </span>
                       </div>
                     );
                   })}
                 </div>
-                <div className="flex justify-between text-[8px] font-mono text-slate-500">
+                <div className="flex justify-between text-[8px] font-mono text-slate-500 uppercase tracking-widest">
                   <span>14 days ago</span>
                   <span>Today</span>
                 </div>
@@ -1187,38 +1064,38 @@ export default function LifeOSPanel() {
 
             </div>
 
-            {/* AI Burnout prediction visualizers */}
-            <div className="lg:col-span-4 glass-panel rounded-2xl p-6 text-left space-y-4">
-              <h3 className="text-xs font-mono font-bold uppercase tracking-widest text-rose-400 flex items-center space-x-2 border-b border-white/5 pb-2">
-                <TrendingUp className="w-4 h-4 text-rose-400" />
-                <span>Burnout risk analyzer</span>
-              </h3>
+            {/* Diagnostic side card */}
+            <div className="lg:col-span-4 bg-slate-900/30 border border-white/5 rounded-3xl p-6 text-left space-y-4 flex flex-col justify-between">
+              <div className="space-y-4">
+                <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-brand-purple flex items-center space-x-2 border-b border-white/5 pb-2">
+                  <TrendingUp className="w-4 h-4 text-brand-purple" />
+                  <span>Burnout Analyzer</span>
+                </h3>
 
-              {/* Diagnostic Card */}
-              <div className="p-3 bg-white/[0.01] border border-white/5 rounded-xl space-y-2.5">
-                <div className="flex items-center space-x-3">
-                  <div className="w-10 h-10 rounded-full bg-emerald-500/10 flex items-center justify-center shrink-0 border border-emerald-500/20">
-                    <CheckCircle2 className="w-5 h-5 text-emerald-400 animate-pulse" />
+                <div className="p-4 bg-slate-950/20 border border-white/5 rounded-2xl space-y-2">
+                  <div className="flex items-center space-x-3">
+                    <div className="w-8 h-8 rounded-full bg-emerald-500/10 flex items-center justify-center shrink-0 border border-emerald-500/20">
+                      <CheckCircle2 className="w-4.5 h-4.5 text-emerald-400 animate-pulse" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-semibold text-white">LOW BURNOUT RISK</h4>
+                      <p className="text-[8px] font-mono text-slate-500">System State: Synced</p>
+                    </div>
                   </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-white uppercase">AURA OF CLARITY</h4>
-                    <p className="text-[9px] font-mono text-slate-500 leading-none">Risk rating: Exceptionally Low</p>
-                  </div>
+
+                  <p className="text-[11px] text-slate-400 leading-relaxed pt-1">
+                    Your current hydration records, rest duration, and study routines are in positive alignment. Brain cells are recovered and processing memory optimally.
+                  </p>
                 </div>
-
-                <p className="text-[10px] text-slate-400 leading-relaxed">
-                  Your hydration records, sleep duratios, and study routines indicate positive alignment. Brain cells are fully recovered and processing memory optimally.
-                </p>
               </div>
 
-              {/* Screen Time analysis insights block */}
-              <div className="p-3 bg-white/[0.01] border border-white/5 rounded-xl space-y-2 text-[10px] font-sans">
-                <p className="font-semibold text-[#FF8596] uppercase flex items-center space-x-1.5">
+              <div className="p-3 bg-slate-950/20 border border-white/5 rounded-xl space-y-1 text-[10px] font-sans">
+                <p className="font-semibold text-brand-blue uppercase flex items-center space-x-1.5">
                   <Info className="w-3.5 h-3.5" />
-                  <span>Interactive insights</span>
+                  <span>AI Advisory Suggestion</span>
                 </p>
                 <p className="text-slate-400 leading-relaxed">
-                  "Reducing mindless social media scrolls by just 30 minutes tonight will retrieve an estimated 10% memory consolidation bandwidth during rest."
+                  "Reducing mindless screen scrolls by just 25 minutes tonight will directly increase memory consolidation index during deep rest."
                 </p>
               </div>
             </div>
@@ -1228,160 +1105,137 @@ export default function LifeOSPanel() {
         </div>
       )}
 
-      {/* TAB 4: AI COACH AND COGNITIVE REPORTS */}
+      {/* ================= TAB 4: AI COACH AND COGNITIVE REPORTS ================= */}
       {activeSubTab === 'coach' && (
-        <div className="space-y-6">
+        <div className="space-y-6 animate-fadeIn text-left">
           
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-left">
             
             {/* AI Advisor Conversation space */}
-            <div className="lg:col-span-7 glass-panel rounded-2xl p-6 text-left space-y-4 flex flex-col h-[520px]">
-              
-              <div className="pb-2 border-b border-white/5">
-                <h3 className="text-xs font-mono font-bold uppercase tracking-widest text-[#A78BFA] flex items-center space-x-2">
-                  <Brain className="w-4 h-4 text-brand-purple" />
-                  <span>Study & Life Performance AI Coach</span>
-                </h3>
-              </div>
-
-              {/* Dialogue history context */}
-              <div className="flex-1 overflow-y-auto space-y-4 pr-1 min-h-0 text-left">
-                
-                {/* Intro message */}
-                <div className="p-3.5 rounded-2xl bg-[#A78BFA]/5 border border-[#A78BFA]/10 max-w-[90%] float-left text-left">
-                  <p className="text-xs text-white leading-relaxed font-sans">
-                    Hello! I am your <strong>Core Advisor Performance Coach</strong>. I analyze your daily sleep routines, study segment lengths, hydration intake logs, and focus streams to formulate deep, scientifically-validated recovery and energy advice.
-                  </p>
-                  <p className="text-[10px] font-mono text-brand-purple uppercase font-bold mt-2">
-                    ⚡ Ask me: "How does my poor sleep affect focus scores?" or "Suggest burnout recover steps"
-                  </p>
+            <div className="lg:col-span-7 bg-slate-900/30 border border-white/5 rounded-3xl p-6 flex flex-col h-[520px] justify-between text-left">
+              <div>
+                <div className="pb-3 border-b border-white/5">
+                  <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-brand-purple flex items-center space-x-2">
+                    <Brain className="w-4 h-4 text-brand-purple animate-pulse" />
+                    <span>AI Performance Advisor</span>
+                  </h3>
+                  <p className="text-[10px] text-slate-500 uppercase tracking-widest mt-0.5">Instant performance analysis and habits feedback</p>
                 </div>
 
-                {coachResponse && (
-                  <div className="p-3.5 rounded-2xl bg-white/[0.02] border border-white/10 max-w-[98%] float-left text-left pr-3">
-                    <div className="text-slate-200 mt-1 space-y-3 font-sans text-xs prose prose-invert overflow-x-auto">
-                      {coachResponse.split("\n\n").map((para, idx) => (
-                        <p key={idx} className="leading-relaxed whitespace-pre-wrap">{para}</p>
-                      ))}
+                {/* Chat conversation area */}
+                <div className="space-y-4 py-4 max-h-[340px] overflow-y-auto pr-1">
+                  <div className="flex items-start space-x-3 text-xs">
+                    <div className="w-7 h-7 rounded-full bg-brand-purple/10 border border-brand-purple/20 flex items-center justify-center shrink-0">
+                      <Brain className="w-3.5 h-3.5 text-brand-purple" />
+                    </div>
+                    <div className="bg-slate-950/40 border border-white/5 p-3 rounded-2xl max-w-[85%] leading-relaxed text-slate-300">
+                      Welcome! I analyze sleep logs, study habits, active streaks, and reflections to optimize your daily cognitive capacity. Ask me anything or request a performance recommendation.
                     </div>
                   </div>
-                )}
 
-              </div>
+                  {coachResponse && (
+                    <div className="flex items-start space-x-3 text-xs">
+                      <div className="w-7 h-7 rounded-full bg-brand-purple/10 border border-brand-purple/20 flex items-center justify-center shrink-0">
+                        <Brain className="w-3.5 h-3.5 text-brand-purple" />
+                      </div>
+                      <div className="bg-slate-950/40 border border-white/5 p-3 rounded-2xl max-w-[85%] leading-relaxed text-white">
+                        {coachResponse}
+                      </div>
+                    </div>
+                  )}
 
-              {/* Chat Input block */}
-              <div className="pt-2 border-t border-white/5 space-y-2">
-                <div className="flex space-x-2">
-                  <input
-                    type="text"
-                    placeholder="Enter message for AI Performance Advisor..."
-                    value={coachInput}
-                    onChange={(e) => setCoachInput(e.target.value)}
-                    className="flex-1 bg-brand-bg border border-white/5 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-purple"
-                    onKeyDown={(e) => e.key === 'Enter' && handleAskCoach()}
-                  />
-                  <button
-                    onClick={handleAskCoach}
-                    disabled={coachLoading}
-                    className="px-4 py-2 bg-brand-purple text-white text-xs font-bold uppercase rounded-xl hover:bg-brand-purple-hover shrink-0 disabled:opacity-50"
-                  >
-                    {coachLoading ? "Coaching..." : "Ask Coach"}
-                  </button>
+                  {coachLoading && (
+                    <div className="flex items-center space-x-2 text-slate-500 font-mono text-[10px] pl-10">
+                      <span className="w-2 h-2 rounded-full bg-brand-purple animate-ping" />
+                      <span>Coach is designing feedback...</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
+              {/* Chat Input */}
+              <div className="flex space-x-2 pt-3 border-t border-white/5">
+                <input
+                  type="text"
+                  placeholder="Ask advisor: how do I balance sleep? / assess my habits"
+                  value={coachInput}
+                  onChange={(e) => setCoachInput(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleAskCoach()}
+                  className="flex-1 bg-slate-950/60 border border-white/5 rounded-2xl px-4 py-2 text-xs text-white focus:outline-none focus:border-brand-purple"
+                />
+                <button
+                  onClick={handleAskCoach}
+                  disabled={coachLoading}
+                  className="px-4 py-2 bg-brand-purple text-white text-xs font-bold uppercase rounded-2xl hover:bg-brand-purple-hover cursor-pointer disabled:opacity-50"
+                >
+                  Ask
+                </button>
+              </div>
             </div>
 
-            {/* Wrapped Spotify performance report cards */}
-            <div className="lg:col-span-5 glass-panel rounded-2xl p-6 text-left space-y-5">
-              
-              <div className="pb-2 border-b border-white/5">
-                <h3 className="text-xs font-mono font-bold uppercase tracking-widest text-[#CEFF4D] flex items-center space-x-2">
-                  <Trophy className="w-4 h-4 text-brand-lime" />
-                  <span>AI Weekly Report Card (Wrapped dashboard)</span>
+            {/* Weekly report wrapped side column */}
+            <div className="lg:col-span-5 bg-slate-900/30 border border-white/5 rounded-3xl p-6 flex flex-col justify-between text-left h-[520px]">
+              <div>
+                <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-brand-blue flex items-center space-x-2 border-b border-white/5 pb-2">
+                  <Trophy className="w-4 h-4 text-brand-blue" />
+                  <span>Interactive Analytical Wrapped</span>
                 </h3>
+
+                {!weeklyReport ? (
+                  <div className="py-12 text-center space-y-4">
+                    <Trophy className="w-10 h-10 text-slate-700 mx-auto" />
+                    <p className="text-xs text-slate-400 leading-relaxed max-w-[200px] mx-auto">
+                      Generate an analysis of your study metrics, sleep stability, and discipline parameters.
+                    </p>
+                    <button
+                      onClick={handleTriggerWeeklyReport}
+                      disabled={reportLoading}
+                      className="px-4 py-2 bg-brand-blue text-white text-[10px] font-bold uppercase rounded-xl hover:bg-brand-blue/80 transition-all cursor-pointer shadow-md disabled:opacity-50"
+                    >
+                      {reportLoading ? "Synthesizing logs..." : "Generate Analysis Report"}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-3.5 py-3 text-xs text-slate-300">
+                    <div className="flex justify-between border-b border-white/[0.02] pb-1.5">
+                      <span className="text-slate-500">Analysis State</span>
+                      <span className="font-semibold text-white">{weeklyReport.weekRange}</span>
+                    </div>
+                    <div className="flex justify-between border-b border-white/[0.02] pb-1.5">
+                      <span className="text-slate-500">Life Score Index</span>
+                      <span className="font-bold text-brand-blue">{weeklyReport.lifeScore}%</span>
+                    </div>
+                    <div className="flex justify-between border-b border-white/[0.02] pb-1.5">
+                      <span className="text-slate-500">Study Duration</span>
+                      <span className="font-semibold text-white">{weeklyReport.studyHours} hours</span>
+                    </div>
+                    <div className="flex justify-between border-b border-white/[0.02] pb-1.5">
+                      <span className="text-slate-500">Hydration Index</span>
+                      <span className="font-semibold text-brand-cyan">{weeklyReport.hydrationConsistency}</span>
+                    </div>
+                    <div className="flex justify-between border-b border-white/[0.02] pb-1.5">
+                      <span className="text-slate-500">Habits Consistency</span>
+                      <span className="font-semibold text-white">{weeklyReport.habitCompletion}</span>
+                    </div>
+                    
+                    <div className="p-3 bg-slate-950/30 border border-white/5 rounded-xl text-[10px] text-slate-400 mt-2 leading-relaxed">
+                      <span className="font-bold text-white block mb-0.5">Improvement Insight:</span>
+                      {weeklyReport.improvementArea}
+                    </div>
+
+                    <button
+                      onClick={() => setWeeklyReport(null)}
+                      className="w-full py-1.5 mt-2 bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white rounded-lg text-[9px] font-mono uppercase tracking-widest text-center"
+                    >
+                      Clear Report
+                    </button>
+                  </div>
+                )}
               </div>
 
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Analyze sleep history, focus segment levels, streak durations, and diet ratings to prepare a Spotify-Wrapped style report card with recommendations.
-              </p>
-
-              {!weeklyReport ? (
-                <div className="flex flex-col items-center justify-center py-12 text-center bg-white/[0.005] border border-dashed border-white/5 rounded-2xl">
-                  <Crown className="w-10 h-10 text-slate-700 mb-2 animate-pulse" />
-                  <p className="text-xs text-slate-400 font-sans uppercase">No report card generated for this week.</p>
-                  
-                  <button
-                    onClick={handleTriggerWeeklyReport}
-                    disabled={reportLoading}
-                    className="mt-4 px-5 py-2.5 bg-brand-lime hover:bg-brand-lime/80 text-black text-xs font-sans font-bold uppercase rounded-xl transition-all"
-                  >
-                    {reportLoading ? "Processing performance metrics..." : "Generate Performance Wrapped Card"}
-                  </button>
-                </div>
-              ) : (
-                <div className="p-5 rounded-2xl bg-gradient-to-br from-brand-purple/20 via-brand-cyan/5 to-slate-900 border border-brand-purple/20 space-y-3 text-left relative overflow-hidden shadow-2xl">
-                  {/* Glowing halo decoration */}
-                  <div className="absolute top-[-20%] right-[-10%] w-40 h-40 bg-brand-purple/25 rounded-full blur-[40px] pointer-events-none" />
-
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <span className="text-[10px] bg-brand-purple text-white px-2 py-0.5 rounded-full font-mono uppercase font-bold text-[8px]">
-                        Weekly Spotlight
-                      </span>
-                      <h4 className="text-sm font-black text-white mt-1 uppercase tracking-tight font-display">Performance Wrapped</h4>
-                    </div>
-                    <span className="text-[9px] font-mono text-slate-500 uppercase tracking-widest font-black leading-none pt-1">
-                      {weeklyReport.weekRange}
-                    </span>
-                  </div>
-
-                  <div className="space-y-2 mt-4 text-[11px] font-sans border-t border-white/5 pt-3">
-                    <div className="flex justify-between">
-                      <span className="text-slate-400">🔥 Overall Life Score:</span>
-                      <span className="text-[#CEFF4D] font-bold">{weeklyReport.lifeScore}/100</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-400">📚 Total Study logged:</span>
-                      <span className="text-white font-bold">{weeklyReport.studyHours} hours</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-400">💤 Sleep Average:</span>
-                      <span className="text-white font-bold">{weeklyReport.sleepAverage} hrs / night</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-400">🥤 Hydration Rating:</span>
-                      <span className="text-white font-bold">{weeklyReport.hydrationConsistency} logged</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-400">🏅 Habit completing rate:</span>
-                      <span className="text-white font-bold">{weeklyReport.habitCompletion} completed</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-400">🧠 Core Mood:</span>
-                      <span className="text-white font-bold">{weeklyReport.bestMood}</span>
-                    </div>
-                  </div>
-
-                  <div className="p-3 bg-slate-950/60 rounded-xl border border-white/5 space-y-1.5 text-[10px] leading-relaxed text-left">
-                    <span className="font-bold text-brand-purple uppercase flex items-center space-x-1">
-                      <Award className="w-3.5 h-3.5 text-brand-purple" />
-                      <span>Advisor recovery directive:</span>
-                    </span>
-                    <p className="text-slate-300">
-                      {weeklyReport.improvementArea}
-                    </p>
-                  </div>
-
-                  <button
-                    onClick={() => { synth.playTick(); setWeeklyReport(null); }}
-                    className="w-full py-1 text-center text-[9px] font-mono text-slate-500 uppercase hover:text-white mt-1"
-                  >
-                    Clear wrapped report
-                  </button>
-                </div>
-              )}
-
+              <div className="text-[10px] text-slate-500 font-mono text-center pt-2">
+                Analyses dynamically aggregate Firestore database parameters.
+              </div>
             </div>
 
           </div>
@@ -1389,32 +1243,32 @@ export default function LifeOSPanel() {
         </div>
       )}
 
-      {/* TAB 5: STUDY CLUBS AND SOCIAL PARTNER */}
+      {/* ================= TAB 5: STUDY CLUBS AND SOCIAL PARTNER ================= */}
       {activeSubTab === 'social' && (
-        <div className="space-y-6">
+        <div className="space-y-6 animate-fadeIn text-left">
           
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-left">
             
             {/* Accountability Partner */}
-            <div className="lg:col-span-5 glass-panel rounded-2xl p-6 text-left space-y-4">
-              <h3 className="text-xs font-mono font-bold uppercase tracking-widest text-brand-cyan flex items-center space-x-2 border-b border-white/5 pb-2">
-                <Users className="w-4 h-4 text-brand-cyan" />
+            <div className="lg:col-span-5 bg-slate-900/30 border border-white/5 rounded-3xl p-6 space-y-4">
+              <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-brand-blue flex items-center space-x-2 border-b border-white/5 pb-2">
+                <Users className="w-4 h-4 text-brand-blue" />
                 <span>Accountability Partner</span>
               </h3>
 
               {!accPartner ? (
                 <div className="space-y-3">
                   <p className="text-xs text-slate-400 leading-relaxed">
-                    Assign an accountability partner to share streaks, view progress, send nudge encouragements and receive mutual focus alerts!
+                    Link with an accountability buddy to share streak progress, view activity streams, and keep each other focused.
                   </p>
 
-                  <div className="flex space-x-2.5">
+                  <div className="flex space-x-2">
                     <input
                       type="text"
-                      placeholder="Partner Username (e.g. Rachel)"
+                      placeholder="Username (e.g. Rachel)"
                       value={accNameInput}
                       onChange={(e) => setAccNameInput(e.target.value)}
-                      className="flex-1 bg-brand-bg border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-brand-cyan"
+                      className="flex-1 bg-slate-950/40 border border-white/5 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none"
                     />
                     <button
                       onClick={() => {
@@ -1424,7 +1278,7 @@ export default function LifeOSPanel() {
                           setAccNameInput("");
                         }
                       }}
-                      className="px-4 py-1.5 bg-brand-cyan text-slate-950 font-sans font-bold uppercase text-xs rounded-xl hover:bg-brand-cyan-hover"
+                      className="px-4 py-1.5 bg-brand-blue text-white font-sans font-bold text-xs rounded-xl hover:bg-brand-blue/80 cursor-pointer"
                     >
                       Assign
                     </button>
@@ -1432,31 +1286,31 @@ export default function LifeOSPanel() {
                 </div>
               ) : (
                 <div className="space-y-3.5">
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-brand-cyan/10 border border-brand-cyan/20">
-                    <div className="flex items-center space-x-3 text-left">
-                      <div className="w-9 h-9 rounded-full bg-slate-900 border border-brand-cyan/30 flex items-center justify-center">
-                        <span className="text-xl">🤝</span>
+                  <div className="flex items-center justify-between p-3 rounded-2xl bg-brand-blue/5 border border-brand-blue/15">
+                    <div className="flex items-center space-x-3">
+                      <div className="w-8 h-8 rounded-full bg-slate-950 border border-white/5 flex items-center justify-center">
+                        <span className="text-base">🤝</span>
                       </div>
                       <div>
-                        <h4 className="text-xs font-bold text-white uppercase">{accPartner.name}</h4>
-                        <p className="text-[9px] font-mono text-slate-500 uppercase">Streak: {accPartner.streak || 1}d Mutual</p>
+                        <h4 className="text-xs font-semibold text-white">{accPartner.name}</h4>
+                        <p className="text-[9px] font-mono text-slate-500">Streak: {accPartner.streak || 1}d Mutual</p>
                       </div>
                     </div>
-                    <span className="text-[10px] font-mono text-brand-cyan font-semibold uppercase bg-brand-cyan/20 px-2 py-0.5 rounded border border-brand-cyan/30">
-                      Active Partner
+                    <span className="text-[9px] font-mono text-brand-blue font-bold uppercase bg-brand-blue/10 px-2 py-0.5 rounded-full">
+                      Linked
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-2 pt-1">
                     <button
                       onClick={() => sendEncouragement('buddy', 'Keep study segments intact! You are studying beautifully today! 🚀')}
-                      className="py-1.5 bg-white/[0.01] hover:bg-white/[0.03] border border-white/5 hover:border-white/10 text-[10px] font-bold text-white uppercase rounded-lg transition-all"
+                      className="py-1.5 bg-slate-950/40 hover:bg-slate-900 border border-white/5 text-[10px] font-bold text-slate-300 hover:text-white uppercase rounded-lg transition-all cursor-pointer"
                     >
                       🔥 Send Fire
                     </button>
                     <button
                       onClick={() => sendEncouragement('buddy', "Make sure you log sleep by 11 PM tonight to recover memory bands! 💤")}
-                      className="py-1.5 bg-white/[0.01] hover:bg-white/[0.03] border border-white/5 hover:border-white/10 text-[10px] font-bold text-white uppercase rounded-lg transition-all"
+                      className="py-1.5 bg-slate-950/40 hover:bg-slate-900 border border-white/5 text-[10px] font-bold text-slate-300 hover:text-white uppercase rounded-lg transition-all cursor-pointer"
                     >
                       💤 Sleep Alert
                     </button>
@@ -1466,25 +1320,25 @@ export default function LifeOSPanel() {
 
             </div>
 
-            {/* Study groups, club entries */}
-            <div className="lg:col-span-7 glass-panel rounded-2xl p-6 text-left space-y-4">
-              <h3 className="text-xs font-mono font-bold uppercase tracking-widest text-[#CEFF4D] flex items-center space-x-2 border-b border-white/5 pb-2">
-                <Trophy className="w-4 h-4 text-brand-lime" />
-                <span>RPG study Clubs & teams</span>
+            {/* Study groups/teams list */}
+            <div className="lg:col-span-7 bg-slate-900/30 border border-white/5 rounded-3xl p-6 space-y-4">
+              <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-brand-blue flex items-center space-x-2 border-b border-white/5 pb-2">
+                <Trophy className="w-4 h-4 text-brand-blue" />
+                <span>Study Clubs Lobbies</span>
               </h3>
 
-              <div className="space-y-3 max-h-[360px] overflow-y-auto pr-1">
+              <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
                 {STUDY_CLUBS.map((club) => {
                   const joined = userGroups.includes(club.name);
                   return (
-                    <div key={club.id} className="flex justify-between items-center p-3 rounded-2xl bg-white/[0.01] border border-white/5 hover:border-white/10 transition-all">
+                    <div key={club.id} className="flex justify-between items-center p-3 rounded-2xl bg-slate-950/20 border border-white/5 hover:border-white/10 transition-all">
                       <div className="text-left min-w-0 pr-3 flex-1">
                         <div className="flex items-center space-x-2">
-                          <h4 className="text-xs font-bold text-white uppercase truncate">{club.name}</h4>
-                          <span className="text-[8px] font-mono text-slate-500">({club.defaultMembers + (joined ? 1 : 0)} participants)</span>
+                          <h4 className="text-xs font-semibold text-white truncate">{club.name}</h4>
+                          <span className="text-[8px] font-mono text-slate-500">({club.defaultMembers + (joined ? 1 : 0)} joined)</span>
                         </div>
-                        <p className="text-[10px] text-slate-400 mt-1 lines-clamp-1">{club.desc}</p>
-                        <p className="text-[9px] font-mono text-brand-lime uppercase mt-1">Shared Weekly: {club.goal}</p>
+                        <p className="text-[10px] text-slate-400 mt-1 truncate">{club.desc}</p>
+                        <p className="text-[9px] font-mono text-brand-blue uppercase mt-1">Goal: {club.goal}</p>
                       </div>
 
                       <button
@@ -1493,13 +1347,13 @@ export default function LifeOSPanel() {
                           if (joined) leaveGroup(club.name);
                           else joinGroup(club.name);
                         }}
-                        className={`px-3.5 py-1.5 rounded-xl text-[10px] font-sans font-black uppercase shrink-0 transition-all ${
+                        className={`px-3 py-1.5 rounded-xl text-[10px] font-sans font-bold uppercase shrink-0 transition-all cursor-pointer ${
                           joined
                             ? "bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20"
-                            : "bg-brand-lime text-slate-950 hover:bg-brand-lime/80"
+                            : "bg-brand-blue text-white hover:bg-brand-blue/80"
                         }`}
                       >
-                        {joined ? "Leave Club" : "Join Club"}
+                        {joined ? "Leave" : "Join"}
                       </button>
                     </div>
                   );
