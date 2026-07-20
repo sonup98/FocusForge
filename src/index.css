@@ -6,17 +6,17 @@
   --font-display: "Space Grotesk", sans-serif;
   --font-mono: "JetBrains Mono", monospace;
   
-  --color-brand-bg: #0B1020;
-  --color-brand-dark: #121A2B;
-  --color-brand-blue: #4DA8FF;
-  --color-brand-purple: #8B5CF6;
-  --color-brand-cyan: #22D3EE;
-  --color-brand-lime: #A3E635;
+  --color-brand-bg: #0B0A11;
+  --color-brand-dark: #14131F;
+  --color-brand-blue: #F43F5E; /* Modern Sunset Terracotta Rose */
+  --color-brand-purple: #A855F7; /* Luminous Amethyst Purple */
+  --color-brand-cyan: #14B8A6; /* Eucalyptus Mint / Teal */
+  --color-brand-lime: #F59E0B; /* Golden Sunrise Amber */
 }
 
 /* Premium Visual Utilities */
 body {
-  background-color: #0B1020;
+  background-color: #0B0A11;
   color: #F8FAFC;
   font-family: var(--font-sans);
   overflow-x: hidden;
@@ -24,36 +24,36 @@ body {
 
 /* Custom Premium Glassmorphism */
 .glass-panel {
-  background: rgba(18, 26, 43, 0.55);
+  background: rgba(20, 19, 31, 0.55);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
   border: 1px solid rgba(255, 255, 255, 0.05);
 }
 
 .glass-panel-glow {
-  background: rgba(18, 26, 43, 0.6);
+  background: rgba(20, 19, 31, 0.6);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
   border: 1px solid rgba(255, 255, 255, 0.05);
-  box-shadow: 0 10px 40px -10px rgba(77, 168, 255, 0.12);
+  box-shadow: 0 10px 40px -10px rgba(244, 63, 94, 0.12);
 }
 
 .glow-text-blue {
-  text-shadow: 0 0 10px rgba(77, 168, 255, 0.4);
+  text-shadow: 0 0 10px rgba(244, 63, 94, 0.4);
 }
 
 .glow-text-purple {
-  text-shadow: 0 0 10px rgba(139, 92, 246, 0.4);
+  text-shadow: 0 0 10px rgba(168, 85, 247, 0.4);
 }
 
 .glow-border-purple {
-  border-color: rgba(139, 92, 246, 0.25);
-  box-shadow: 0 0 15px rgba(139, 92, 246, 0.08);
+  border-color: rgba(168, 85, 247, 0.25);
+  box-shadow: 0 0 15px rgba(168, 85, 247, 0.08);
 }
 
 .glow-border-cyan {
-  border-color: rgba(34, 211, 238, 0.25);
-  box-shadow: 0 0 15px rgba(34, 211, 238, 0.08);
+  border-color: rgba(20, 184, 166, 0.25);
+  box-shadow: 0 0 15px rgba(20, 184, 166, 0.08);
 }
 
 /* Fine-tune scrollbars for design aesthetic */
@@ -63,16 +63,16 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #0B1020;
+  background: #0B0A11;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1D263B;
+  background: #1D1B2D;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #2D3958;
+  background: #2C2943;
 }
 
 /* Custom orb keyframe animations */
