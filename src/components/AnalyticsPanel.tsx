@@ -329,7 +329,7 @@ export default function AnalyticsPanel() {
       )}
 
       {/* Primary Key Statistics Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         
         <div className="glass-panel p-5 rounded-xl border-l-[3px] border-brand-blue text-left flex flex-col justify-between">
           <div className="flex items-start justify-between">
@@ -625,7 +625,7 @@ export default function AnalyticsPanel() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           
           {/* Average sleep */}
           <div className="bg-[#121A2B]/40 border border-white/[0.03] p-4 rounded-xl flex flex-col justify-between space-y-2">

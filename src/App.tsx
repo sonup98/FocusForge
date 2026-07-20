@@ -161,7 +161,7 @@ function WorkspaceController() {
       </div>
 
       {/* Glassy Floating Bottom menu selector (Mobile portrait only) */}
-      <div className="md:hidden fixed bottom-4 inset-x-4 z-40 bg-brand-dark/90 backdrop-blur-xl border border-white/10 rounded-2xl p-2.5 flex items-center justify-around shadow-2xl">
+      <div className="md:hidden fixed bottom-4 inset-x-4 z-40 bg-brand-dark/95 backdrop-blur-xl border border-white/10 rounded-2xl p-2 flex items-center justify-between shadow-2xl overflow-x-auto scrollbar-none">
         {navTabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = currentTab === tab.id;
@@ -170,12 +170,12 @@ function WorkspaceController() {
             <button
               key={tab.id}
               onClick={() => { synth.playTick(); setCurrentTab(tab.id); }}
-              className={`flex flex-col items-center justify-center p-2 rounded-xl transition-all ${
-                isActive ? "text-brand-blue scale-105" : "text-slate-500"
+              className={`flex-1 min-w-[50px] flex flex-col items-center justify-center py-2.5 px-1 rounded-xl transition-all shrink-0 ${
+                isActive ? "text-brand-blue bg-white/[0.04] scale-105" : "text-slate-400"
               }`}
             >
               <Icon className="w-5 h-5" />
-              <span className="text-[8px] font-medium tracking-wide mt-1 uppercase scale-90">{tab.label.split(" ")[0]}</span>
+              <span className="text-[8px] font-medium tracking-wide mt-1 uppercase truncate max-w-full px-1">{tab.label.split(" ")[0]}</span>
             </button>
           );
         })}
