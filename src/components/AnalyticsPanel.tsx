@@ -248,8 +248,8 @@ export default function AnalyticsPanel() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
             {/* User credentials */}
             {(() => {
-              const studyProg = getLevelAndProgress(user?.studyXp !== undefined ? user.studyXp : (user?.xp || 150));
-              const growthProg = getLevelAndProgress(user?.growthXp !== undefined ? user.growthXp : 100);
+              const studyProg = getLevelAndProgress(user?.studyXp !== undefined ? user.studyXp : (user?.xp || 0));
+              const growthProg = getLevelAndProgress(user?.growthXp !== undefined ? user.growthXp : 0);
               return (
                 <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
                   <div className="relative shrink-0">

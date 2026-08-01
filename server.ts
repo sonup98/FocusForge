@@ -144,9 +144,9 @@ function initDB(): DB {
         email: "rahul@focusforge.app",
         passwordHash: crypto.createHash("sha256").update("password123").digest("hex"),
         avatar: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80",
-        xp: 12450,
-        level: 8,
-        streak: 14,
+        xp: 0,
+        level: 1,
+        streak: 0,
         lastActive: new Date().toISOString(),
         createdAt: new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString(),
       },
@@ -156,9 +156,9 @@ function initDB(): DB {
         email: "sarah@focusforge.app",
         passwordHash: crypto.createHash("sha256").update("password123").digest("hex"),
         avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=150&q=80",
-        xp: 18600,
-        level: 12,
-        streak: 21,
+        xp: 0,
+        level: 1,
+        streak: 0,
         lastActive: new Date().toISOString(),
         createdAt: new Date(Date.now() - 45 * 24 * 3600 * 1000).toISOString(),
       },
@@ -168,34 +168,18 @@ function initDB(): DB {
         email: "aman@focusforge.app",
         passwordHash: crypto.createHash("sha256").update("password123").digest("hex"),
         avatar: "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=150&q=80",
-        xp: 6800,
-        level: 5,
-        streak: 5,
+        xp: 0,
+        level: 1,
+        streak: 0,
         lastActive: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
         createdAt: new Date(Date.now() - 15 * 24 * 3600 * 1000).toISOString(),
       },
     ],
     friendships: [],
-    sessions: [
-      // Pre-seeded study hours to build rich charts out-of-the-box
-      { id: "s1", userId: id1, subject: "React Native", topic: "Reanimated Gestures", duration: 7200, type: "stopwatch", createdAt: new Date(Date.now() - 1 * 24 * 3600 * 1000).toISOString() },
-      { id: "s2", userId: id1, subject: "DSA Algorithms", topic: "Red-Black Trees", duration: 5400, type: "pomodoro", createdAt: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString() },
-      { id: "s3", userId: id2, subject: "UX/UI Design", topic: "Spatial Grid Systems", duration: 10800, type: "stopwatch", createdAt: new Date(Date.now() - 1 * 24 * 3600 * 1000).toISOString() },
-      { id: "s4", userId: id2, subject: "System Design", topic: "Redis Cache Decoupling", duration: 9000, type: "pomodoro", createdAt: new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString() },
-      { id: "s5", userId: id3, subject: "Machine Learning", topic: "Gradient Descent Vector Math", duration: 4500, type: "pomodoro", createdAt: new Date(Date.now() - 1 * 24 * 3600 * 1000).toISOString() },
-    ],
-    goals: [
-      { id: "g1", userId: id1, subject: "React Native", targetMinutes: 300, currentMinutes: 240, status: "active", deadline: new Date(Date.now() + 5 * 24 * 3600 * 1000).toISOString() },
-      { id: "g2", userId: id2, subject: "UX/UI Design", targetMinutes: 500, currentMinutes: 180, status: "active", deadline: new Date(Date.now() + 3 * 24 * 3600 * 1000).toISOString() },
-    ],
-    subjects: [
-      { id: "sub1", userId: id1, name: "React Native", color: "#4DA8FF", tasks: [{ id: "t1", text: "Study Gesture Handlers", completed: true }, { id: "t2", text: "Custom Spring Interpolations", completed: false }] },
-      { id: "sub2", userId: id2, name: "UX/UI Design", color: "#8B5CF6", tasks: [{ id: "t3", text: "Wireframe layout widgets", completed: true }] },
-    ],
-    achievements: [
-      { id: "ach1", userId: id1, badgeId: "warrior", title: "7 Day Warrior", description: "Keep a study streak of 7 days or more.", icon: "Fire", unlockedAt: new Date(Date.now() - 5 * 24 * 3600 * 1000).toISOString() },
-      { id: "ach2", userId: id2, badgeId: "king", title: "Consistency King", description: "Study over 15 hours in one single week.", icon: "Crown", unlockedAt: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString() },
-    ],
+    sessions: [],
+    goals: [],
+    subjects: [],
+    achievements: [],
     notifications: [],
   };
 
@@ -276,6 +260,27 @@ app.get("/api/health", (req, res) => {
   res.json({ status: "healthy", timestamp: new Date().toISOString() });
 });
 
+// Admin Reset API: reset database so every account starts from zero
+app.post("/api/admin/reset", (req, res) => {
+  try {
+    dbData.users.forEach((u) => {
+      u.xp = 0;
+      u.level = 1;
+      u.streak = 0;
+    });
+    dbData.sessions = [];
+    dbData.goals = [];
+    dbData.subjects = [];
+    dbData.achievements = [];
+    dbData.notifications = [];
+    dbData.friendships = [];
+    saveDB(dbData);
+    res.json({ success: true, message: "Database reset completed. All accounts reset to zero." });
+  } catch (error) {
+    res.status(500).json({ error: "Failed to reset database" });
+  }
+});
+
 // Auth Routes
 app.post("/api/auth/signup", (req, res) => {
   const { username, email, password } = req.body;
@@ -308,9 +313,9 @@ app.post("/api/auth/signup", (req, res) => {
     email,
     passwordHash,
     avatar: selectedAvatar,
-    xp: 150, // bonus starter XP
+    xp: 0,
     level: 1,
-    streak: 1,
+    streak: 0,
     lastActive: new Date().toISOString(),
     createdAt: new Date().toISOString(),
   };

@@ -5,7 +5,7 @@
 
 import React, { useState } from "react";
 import { useApp } from "./AppContext";
-import { Bell, Flame, LogOut, ShieldAlert, Check, Moon, Zap } from "lucide-react";
+import { Bell, Flame, LogOut, ShieldAlert, Check, Moon, Zap, RotateCcw } from "lucide-react";
 import { synth, getLevelAndProgress } from "../utils";
 
 interface NavbarProps {
@@ -14,8 +14,10 @@ interface NavbarProps {
 }
 
 export default function Navbar({ currentTab, onTabChange }: NavbarProps) {
-  const { user, logout, notifications, dismissNotifications } = useApp();
+  const { user, logout, notifications, dismissNotifications, resetAccountToZero, resetAllUsersToZero } = useApp();
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showResetModal, setShowResetModal] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
 
   const unreadNotifications = notifications.filter((n) => !n.read);
 
@@ -171,6 +173,19 @@ export default function Navbar({ currentTab, onTabChange }: NavbarProps) {
             );
           })()}
 
+          {/* Reset Database Button */}
+          <button
+            onClick={() => {
+              synth.playTick();
+              setShowResetModal(true);
+            }}
+            id="panel_reset_db_btn"
+            className="w-8 h-8 rounded-lg flex items-center justify-center bg-white/[0.02] border border-white/5 text-slate-400 hover:text-amber-400 hover:bg-amber-500/10 hover:border-amber-500/20 transition-all ml-1.5"
+            title="Reset Database to Zero"
+          >
+            <RotateCcw className="w-4 h-4" />
+          </button>
+
           {/* Quick logout node */}
           <button
             onClick={handleLogout}
@@ -182,6 +197,56 @@ export default function Navbar({ currentTab, onTabChange }: NavbarProps) {
           </button>
         </div>
       </div>
+
+      {/* Reset Database Confirmation Modal */}
+      {showResetModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+          <div className="glass-panel-glow border border-amber-500/30 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4 animate-scale-up">
+            <div className="flex items-center space-x-3 text-amber-400">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
+                <RotateCcw className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-display font-bold text-white text-base">Reset Database to Zero</h3>
+                <p className="text-xs text-slate-400">Start clean with a fresh slate</p>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-300 leading-relaxed bg-white/[0.02] p-3 rounded-xl border border-white/5">
+              This action will reset XP, streak counters, study levels, sessions, goals, subjects, and achievements to <strong className="text-amber-400">0</strong> for your account and reset database records.
+            </p>
+
+            <div className="flex items-center justify-end space-x-3 pt-2">
+              <button
+                disabled={isResetting}
+                onClick={() => setShowResetModal(false)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                disabled={isResetting}
+                onClick={async () => {
+                  setIsResetting(true);
+                  await resetAllUsersToZero();
+                  setIsResetting(false);
+                  setShowResetModal(false);
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-amber-500 hover:bg-amber-600 border border-amber-400/30 shadow-lg shadow-amber-500/20 transition-all flex items-center space-x-2"
+              >
+                {isResetting ? (
+                  <span>Resetting...</span>
+                ) : (
+                  <>
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Confirm Reset</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </nav>
   );
 }

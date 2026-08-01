@@ -203,6 +203,8 @@ interface AppContextType {
   updateAccountability: (name: string) => Promise<void>;
   sendEncouragement: (friendId: string, message: string) => Promise<void>;
   askAICoach: (userMessage: string) => Promise<string>;
+  resetAccountToZero: () => Promise<void>;
+  resetAllUsersToZero: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -236,11 +238,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Focus Statistics Dashboard Cache logic
   const [stats, setStats] = useState({
     totalHours: 0,
-    streak: 1,
+    streak: 0,
     goalsCount: 0,
-    focusScore: 70,
-    productivityScore: 65,
-    xp: 150,
+    focusScore: 50,
+    productivityScore: 50,
+    xp: 0,
     totalHoursFloat: 0,
   });
 
@@ -288,12 +290,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               username: defaultUsername,
               email: firebaseUser.email || "",
               avatar: avatarUrl,
-              xp: 150,
+              xp: 0,
               level: 1,
-              streak: 1,
-              studyXp: 150,
+              streak: 0,
+              studyXp: 0,
               studyLevel: 1,
-              growthXp: 100,
+              growthXp: 0,
               growthLevel: 1,
               lastActiveDateStr: getLocalDateStr(),
               lastActive: new Date().toISOString(),
@@ -305,9 +307,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             let needsSave = false;
 
             // Migrate if needed
-            let sXp = rawData.studyXp !== undefined ? rawData.studyXp : (rawData.xp || 150);
+            let sXp = rawData.studyXp !== undefined ? rawData.studyXp : (rawData.xp || 0);
             let sLvl = rawData.studyLevel !== undefined ? rawData.studyLevel : getLevelFromXP(sXp);
-            let gXp = rawData.growthXp !== undefined ? rawData.growthXp : 100;
+            let gXp = rawData.growthXp !== undefined ? rawData.growthXp : 0;
             let gLvl = rawData.growthLevel !== undefined ? rawData.growthLevel : getLevelFromXP(gXp);
 
             if (rawData.studyXp === undefined || rawData.growthXp === undefined) {
@@ -1670,6 +1672,131 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const resetAccountToZero = async () => {
+    synth.playStart();
+    setIsLoading(true);
+
+    try {
+      if (token) {
+        // Reset current user profile in Firestore
+        const userRef = doc(db, "users", token);
+        const resetData = {
+          xp: 0,
+          level: 1,
+          streak: 0,
+          studyXp: 0,
+          studyLevel: 1,
+          growthXp: 0,
+          growthLevel: 1,
+          totalHours: 0,
+          lastActiveDateStr: getLocalDateStr(),
+          lastActive: new Date().toISOString(),
+        };
+        await updateDoc(userRef, resetData);
+
+        // Delete user subcollections
+        const subcollections = ["sessions", "goals", "subjects", "achievements", "notifications", "daily_metrics"];
+        for (const sub of subcollections) {
+          try {
+            const snap = await getDocs(collection(db, "users", token, sub));
+            if (!snap.empty) {
+              const batch = writeBatch(db);
+              snap.docs.forEach((d) => batch.delete(d.ref));
+              await batch.commit();
+            }
+          } catch (e) {
+            console.warn(`Subcollection delete skipped for ${sub}:`, e);
+          }
+        }
+
+        try {
+          await deleteDoc(doc(db, "live_sessions", token));
+        } catch (e) {}
+
+        if (user) {
+          setUser({
+            ...user,
+            ...resetData,
+          });
+        }
+      }
+
+      // Try calling server admin reset endpoint
+      try {
+        await fetch("/api/admin/reset", { method: "POST" });
+      } catch (e) {}
+
+      // Clear local states to zero
+      setSessions([]);
+      setGoals([]);
+      setSubjects([]);
+      setAchievements([]);
+      setNotifications([]);
+      setDailyMetrics([]);
+      setStats({
+        totalHours: 0,
+        streak: 0,
+        goalsCount: 0,
+        focusScore: 50,
+        productivityScore: 50,
+        xp: 0,
+        totalHoursFloat: 0,
+      });
+    } catch (error) {
+      console.error("Error resetting account:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const resetAllUsersToZero = async () => {
+    synth.playStart();
+    setIsLoading(true);
+
+    try {
+      // Query all users in Firestore and reset their metrics
+      try {
+        const usersSnap = await getDocs(collection(db, "users"));
+        for (const uDoc of usersSnap.docs) {
+          const uRef = doc(db, "users", uDoc.id);
+          await updateDoc(uRef, {
+            xp: 0,
+            level: 1,
+            streak: 0,
+            studyXp: 0,
+            studyLevel: 1,
+            growthXp: 0,
+            growthLevel: 1,
+            totalHours: 0,
+            lastActiveDateStr: getLocalDateStr(),
+            lastActive: new Date().toISOString(),
+          });
+
+          const subcollections = ["sessions", "goals", "subjects", "achievements", "notifications", "daily_metrics"];
+          for (const sub of subcollections) {
+            try {
+              const snap = await getDocs(collection(db, "users", uDoc.id, sub));
+              if (!snap.empty) {
+                const batch = writeBatch(db);
+                snap.docs.forEach((d) => batch.delete(d.ref));
+                await batch.commit();
+              }
+            } catch (e) {}
+          }
+        }
+      } catch (e) {
+        console.warn("Firestore bulk reset notice:", e);
+      }
+
+      // Reset local account
+      await resetAccountToZero();
+    } catch (error) {
+      console.error("Error resetting database:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -1746,6 +1873,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         updateAccountability,
         sendEncouragement,
         askAICoach,
+        resetAccountToZero,
+        resetAllUsersToZero,
       }}
     >
       {children}

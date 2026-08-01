@@ -348,7 +348,7 @@ export default function LifeOSPanel() {
     return { name: "Bronze", color: "text-orange-400 border-orange-400/30 bg-orange-500/10", icon: "🪵" };
   };
 
-  const userLeague = getLeagueSystem(user?.xp || 150);
+  const userLeague = getLeagueSystem(user?.xp || 0);
 
   // Quick helper to move dates
   const shiftDate = (days: number) => {

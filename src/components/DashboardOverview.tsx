@@ -87,22 +87,22 @@ export default function DashboardOverview({ onNavigateToTab }: DashboardOverview
     username: user?.username || 'You',
     avatar: user?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
     level: user?.level || 1,
-    streak: stats.streak || 1,
-    xp: stats.xp || 150,
+    streak: stats.streak || 0,
+    xp: stats.xp || 0,
     totalHours: stats.totalHours || 0,
     isSelf: true
   };
   const standings = [
     selfRow,
     ...activeFriendships.map(f => {
-      const friendXp = f.xp || 150;
-      const estimatedHours = f.totalHours || Math.round((friendXp / 60) * 10) / 10 || 2.5;
+      const friendXp = f.xp || 0;
+      const estimatedHours = f.totalHours || Math.round((friendXp / 60) * 10) / 10 || 0;
       return {
         id: f.id,
         username: f.username,
         avatar: f.avatar,
-        level: f.level,
-        streak: f.streak || 1,
+        level: f.level || 1,
+        streak: f.streak || 0,
         xp: friendXp,
         totalHours: estimatedHours,
         isSelf: false
@@ -126,8 +126,8 @@ export default function DashboardOverview({ onNavigateToTab }: DashboardOverview
   const activeChallenge = challenges?.find(c => c.status === 'active');
 
   // Retrieve levels
-  const studyProg = getLevelAndProgress(user?.studyXp !== undefined ? user.studyXp : (user?.xp || 150));
-  const growthProg = getLevelAndProgress(user?.growthXp !== undefined ? user.growthXp : 100);
+  const studyProg = getLevelAndProgress(user?.studyXp !== undefined ? user.studyXp : (user?.xp || 0));
+  const growthProg = getLevelAndProgress(user?.growthXp !== undefined ? user.growthXp : 0);
 
   // Life Score Calculation
   const sleepWeight = (todayMetric.sleepScore ?? 0) * 0.15;
