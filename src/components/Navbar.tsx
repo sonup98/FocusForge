@@ -60,8 +60,8 @@ export default function Navbar({ currentTab, onTabChange }: NavbarProps) {
 
         {/* User separate level badges */}
         {(() => {
-          const studyProg = getLevelAndProgress(user?.studyXp !== undefined ? user.studyXp : (user?.xp || 150));
-          const growthProg = getLevelAndProgress(user?.growthXp !== undefined ? user.growthXp : 100);
+          const studyProg = getLevelAndProgress(user?.studyXp !== undefined ? user.studyXp : (user?.xp ?? 0));
+          const growthProg = getLevelAndProgress(user?.growthXp !== undefined ? user.growthXp : (user?.growthXp ?? 0));
           return (
             <div className="hidden md:flex items-center space-x-3 select-none">
               {/* Study/Learning Level Badge */}
@@ -161,8 +161,8 @@ export default function Navbar({ currentTab, onTabChange }: NavbarProps) {
             className="w-9 h-9 rounded-full border border-brand-blue/30 object-cover"
           />
           {(() => {
-            const studyProg = getLevelAndProgress(user?.studyXp !== undefined ? user.studyXp : (user?.xp || 150));
-            const growthProg = getLevelAndProgress(user?.growthXp !== undefined ? user.growthXp : 100);
+            const studyProg = getLevelAndProgress(user?.studyXp !== undefined ? user.studyXp : (user?.xp ?? 0));
+            const growthProg = getLevelAndProgress(user?.growthXp !== undefined ? user.growthXp : (user?.growthXp ?? 0));
             return (
               <div className="hidden lg:block text-left">
                 <p className="text-xs font-semibold text-white leading-tight">{user.username}</p>

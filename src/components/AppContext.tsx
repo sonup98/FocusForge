@@ -318,7 +318,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
             const todayStr = getLocalDateStr();
             const lastDateStr = rawData.lastActiveDateStr || getLocalDateStr(new Date(rawData.lastActive || Date.now()));
-            const currentStreak = rawData.streak || 1;
+            const currentStreak = rawData.streak ?? 0;
             const { nextStreak, updated: streakUpdated } = calculateNewStreak(lastDateStr, todayStr, currentStreak);
 
             const updateData: any = {
@@ -455,8 +455,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           peerData = peerSnap.exists() ? peerSnap.data() as User : {
             username: "Forge Pilot",
             avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=150&q=80",
-            streak: 1,
-            xp: 150,
+            streak: 0,
+            xp: 0,
             level: 1
           };
         } catch (error) {
@@ -593,9 +593,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const totalSeconds = sessions.reduce((acc, s) => acc + s.duration, 0);
     const totalHours = Number((totalSeconds / 3600).toFixed(1));
     const activeGoalsCount = goals.filter(g => g.status === 'active').length;
-    const currentStreak = user?.streak || 1;
-    const focusScore = Math.min(100, Math.max(50, 70 + currentStreak * 2 + sessions.length));
-    const productivityScore = Math.min(100, Math.max(45, 65 + Math.floor(totalHours * 1.5)));
+    const currentStreak = user?.streak ?? 0;
+    const focusScore = Math.min(100, Math.max(50, 50 + currentStreak * 2 + sessions.length));
+    const productivityScore = Math.min(100, Math.max(50, 50 + Math.floor(totalHours * 1.5)));
 
     setStats(prev => ({
       ...prev,
@@ -604,7 +604,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       goalsCount: activeGoalsCount,
       focusScore,
       productivityScore,
-      xp: user?.xp || 150,
+      xp: user?.xp ?? 0,
     }));
   }, [sessions, goals, user, token]);
 
@@ -1030,9 +1030,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
 
     // 5. Save final XP / User profile Level indicators
-    let finalStudyXp = (user.studyXp || user.xp || 150) + totalStudyXpGained + additionalStudyXp;
+    let finalStudyXp = (user.studyXp ?? user.xp ?? 0) + totalStudyXpGained + additionalStudyXp;
     let finalStudyLevel = getLevelFromXP(finalStudyXp);
-    let leveledUp = finalStudyLevel > (user.studyLevel || user.level || 1);
+    let leveledUp = finalStudyLevel > (user.studyLevel ?? user.level ?? 1);
 
     try {
       const sessSnap = await getDocs(collection(db, "users", token, "sessions"));
@@ -1041,7 +1041,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       const todayStr = getLocalDateStr();
       const lastDateStr = user.lastActiveDateStr || getLocalDateStr(new Date(user.lastActive || Date.now()));
-      const currentStreak = user.streak || 1;
+      const currentStreak = user.streak ?? 0;
       const { nextStreak, updated: streakUpdated } = calculateNewStreak(lastDateStr, todayStr, currentStreak);
 
       const userUpdate: any = {
@@ -1517,13 +1517,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       // Award nice gamified XP on health checks
       if (user) {
-        const finalGrowthXp = (user.growthXp || 100) + growthXpGainedVal;
+        const finalGrowthXp = (user.growthXp ?? 0) + growthXpGainedVal;
         const finalGrowthLevel = getLevelFromXP(finalGrowthXp);
         
         try {
           const todayStr = getLocalDateStr();
           const lastDateStr = user.lastActiveDateStr || getLocalDateStr(new Date(user.lastActive || Date.now()));
-          const currentStreak = user.streak || 1;
+          const currentStreak = user.streak ?? 0;
           const { nextStreak, updated: streakUpdated } = calculateNewStreak(lastDateStr, todayStr, currentStreak);
 
           const userUpdate: any = {
@@ -1692,7 +1692,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           lastActiveDateStr: getLocalDateStr(),
           lastActive: new Date().toISOString(),
         };
-        await updateDoc(userRef, resetData);
+        await setDoc(userRef, resetData, { merge: true });
 
         // Delete user subcollections
         const subcollections = ["sessions", "goals", "subjects", "achievements", "notifications", "daily_metrics"];
@@ -1754,34 +1754,38 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setIsLoading(true);
 
     try {
-      // Query all users in Firestore and reset their metrics
+      // Query all users in Firestore and attempt to reset their metrics
       try {
         const usersSnap = await getDocs(collection(db, "users"));
         for (const uDoc of usersSnap.docs) {
-          const uRef = doc(db, "users", uDoc.id);
-          await updateDoc(uRef, {
-            xp: 0,
-            level: 1,
-            streak: 0,
-            studyXp: 0,
-            studyLevel: 1,
-            growthXp: 0,
-            growthLevel: 1,
-            totalHours: 0,
-            lastActiveDateStr: getLocalDateStr(),
-            lastActive: new Date().toISOString(),
-          });
+          try {
+            const uRef = doc(db, "users", uDoc.id);
+            await setDoc(uRef, {
+              xp: 0,
+              level: 1,
+              streak: 0,
+              studyXp: 0,
+              studyLevel: 1,
+              growthXp: 0,
+              growthLevel: 1,
+              totalHours: 0,
+              lastActiveDateStr: getLocalDateStr(),
+              lastActive: new Date().toISOString(),
+            }, { merge: true });
 
-          const subcollections = ["sessions", "goals", "subjects", "achievements", "notifications", "daily_metrics"];
-          for (const sub of subcollections) {
-            try {
-              const snap = await getDocs(collection(db, "users", uDoc.id, sub));
-              if (!snap.empty) {
-                const batch = writeBatch(db);
-                snap.docs.forEach((d) => batch.delete(d.ref));
-                await batch.commit();
-              }
-            } catch (e) {}
+            const subcollections = ["sessions", "goals", "subjects", "achievements", "notifications", "daily_metrics"];
+            for (const sub of subcollections) {
+              try {
+                const snap = await getDocs(collection(db, "users", uDoc.id, sub));
+                if (!snap.empty) {
+                  const batch = writeBatch(db);
+                  snap.docs.forEach((d) => batch.delete(d.ref));
+                  await batch.commit();
+                }
+              } catch (e) {}
+            }
+          } catch (docErr) {
+            // Permission errors for peer profiles in Firestore are expected and caught safely
           }
         }
       } catch (e) {

@@ -197,7 +197,7 @@ export default function DashboardOverview({ onNavigateToTab }: DashboardOverview
                 <div className="flex items-center space-x-4">
                   <div className="flex items-center space-x-1.5 bg-rose-500/10 border border-rose-500/20 px-3 py-1 rounded-xl text-[10px] font-mono text-rose-400 font-bold uppercase">
                     <Flame className="w-3.5 h-3.5 fill-rose-500 text-rose-500" />
-                    <span>{stats.streak || 1} Day Streak</span>
+                    <span>{stats.streak ?? 0} Day Streak</span>
                   </div>
                   
                   {activeChallenge && (
@@ -355,7 +355,7 @@ export default function DashboardOverview({ onNavigateToTab }: DashboardOverview
               <TrendingUp className="w-4 h-4 text-brand-purple group-hover:scale-110 transition-transform" />
             </div>
             <div className="text-3xl font-display font-medium text-white tracking-tight">LVL {studyProg.level}</div>
-            <p className="text-[9px] text-[#A699CC] font-mono mt-1 uppercase">{user?.studyXp || 150} STUDY XP</p>
+            <p className="text-[9px] text-[#A699CC] font-mono mt-1 uppercase">{user?.studyXp ?? 0} STUDY XP</p>
           </div>
 
           {/* Stat 3: Lifestyle Growth level */}
@@ -368,7 +368,7 @@ export default function DashboardOverview({ onNavigateToTab }: DashboardOverview
               <Sparkles className="w-4 h-4 text-brand-lime group-hover:scale-110 transition-transform" />
             </div>
             <div className="text-3xl font-display font-medium text-white tracking-tight">LVL {growthProg.level}</div>
-            <p className="text-[9px] text-brand-lime/70 font-mono mt-1 uppercase">{user?.growthXp || 100} LIFESTYLE XP</p>
+            <p className="text-[9px] text-brand-lime/70 font-mono mt-1 uppercase">{user?.growthXp ?? 0} LIFESTYLE XP</p>
           </div>
 
           {/* Stat 4: Composite Life Score */}

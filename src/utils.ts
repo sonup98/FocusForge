@@ -211,14 +211,14 @@ export function parseLocalDateStr(dateStr: string): Date {
 
 export function calculateNewStreak(lastDateStr: string | null | undefined, todayStr: string, currentStreak: number): { nextStreak: number; updated: boolean } {
   if (!lastDateStr) {
-    return { nextStreak: 1, updated: true };
+    return { nextStreak: currentStreak ?? 0, updated: false };
   }
   
   const cleanLast = lastDateStr.substring(0, 10);
   const cleanToday = todayStr.substring(0, 10);
   
   if (cleanLast === cleanToday) {
-    return { nextStreak: currentStreak || 1, updated: false };
+    return { nextStreak: currentStreak ?? 0, updated: false };
   }
   
   // Parse dates to verify consecutive days using local year/month/day parameters
@@ -231,10 +231,10 @@ export function calculateNewStreak(lastDateStr: string | null | undefined, today
   if (diffDays === 1) {
     return { nextStreak: (currentStreak || 0) + 1, updated: true };
   } else if (diffDays > 1) {
-    return { nextStreak: 1, updated: true };
+    return { nextStreak: 0, updated: true };
   } else {
     // todayDate is in the past compared to lastDate
-    return { nextStreak: currentStreak || 1, updated: false };
+    return { nextStreak: currentStreak ?? 0, updated: false };
   }
 }
 

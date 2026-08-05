@@ -322,7 +322,7 @@ export default function LifeOSPanel() {
   const healthXp = (activeMetric.dietWaterIntakeMl ?? 0) * 0.1 + (activeMetric.stepsCount ?? 0) * 0.05 + (activeMetric.workoutMinutes ?? 0) * 2;
   const healthLevel = Math.max(1, Math.floor(healthXp / 300) + 1);
   const disciplineLevel = Math.max(1, Math.floor((activeMetric.habitsCompleted?.length || 0) * 1.5) + 1);
-  const consistencyLevel = Math.max(1, Math.floor((stats.streak || 1) * 0.8 + (activeMetric.workoutStreak || 0) * 1.2) + 1);
+  const consistencyLevel = Math.max(1, Math.floor((stats.streak ?? 0) * 0.8 + (activeMetric.workoutStreak || 0) * 1.2) + 1);
   const focusLevel = Math.max(1, Math.floor((stats.focusScore || 70) / 10) - 2);
 
   const curPet = (user as any)?.pet as PetState | undefined;
@@ -491,7 +491,7 @@ export default function LifeOSPanel() {
                   { name: "Learning Level", level: learningLevel, val: studyHoursCombined / 3600, limit: 120, unit: "hrs study", barColor: "bg-brand-blue", desc: "Based on focus stopwatch and timers" },
                   { name: "Health Level", level: healthLevel, val: Math.round(healthXp), limit: 1000, unit: "pts logged", barColor: "bg-emerald-500", desc: "Increases with workouts and steps" },
                   { name: "Discipline Level", level: disciplineLevel, val: habitsChecked, limit: 10, unit: "habits tracked", barColor: "bg-brand-purple", desc: "Check off presets in habit matrix" },
-                  { name: "Consistency Level", level: consistencyLevel, val: stats.streak || 1, limit: 30, unit: "days streak", barColor: "bg-brand-cyan", desc: "Maintained through streak patterns" },
+                  { name: "Consistency Level", level: consistencyLevel, val: stats.streak ?? 0, limit: 30, unit: "days streak", barColor: "bg-brand-cyan", desc: "Maintained through streak patterns" },
                 ].map((dim) => (
                   <div key={dim.name} className="p-3 bg-slate-950/20 border border-white/5 rounded-2xl text-left">
                     <div className="flex justify-between items-center mb-1.5">
@@ -1293,7 +1293,7 @@ export default function LifeOSPanel() {
                       </div>
                       <div>
                         <h4 className="text-xs font-semibold text-white">{accPartner.name}</h4>
-                        <p className="text-[9px] font-mono text-slate-500">Streak: {accPartner.streak || 1}d Mutual</p>
+                        <p className="text-[9px] font-mono text-slate-500">Streak: {accPartner.streak ?? 0}d Mutual</p>
                       </div>
                     </div>
                     <span className="text-[9px] font-mono text-brand-blue font-bold uppercase bg-brand-blue/10 px-2 py-0.5 rounded-full">
